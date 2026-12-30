@@ -8,7 +8,7 @@ import { PrayerSettingsModal } from './components/PrayerSettingsModal';
 import { useCloudAuth } from './hooks/useCloudAuth';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { useTaskAlarms } from './hooks/useTaskAlarms';
-import { authFetch } from './lib/firebase';
+import { loadCloudState, saveCloudState } from './lib/cloudStore';
 import { AujourdhuiScreen } from './screens/AujourdhuiScreen';
 import { FocusScreen } from './screens/FocusScreen';
 import { ProfilScreen } from './screens/ProfilScreen';
@@ -197,28 +197,16 @@ export default function App() {
     (async () => {
       try {
         setCloudError(null);
-        const res = await authFetch('/api/state');
-        if (!res.ok) {
-          throw new Error('Impossible de récupérer vos données.');
-        }
-        const data = (await res.json()) as {
-          state: Partial<typeof stateRef.current> | null;
-        };
+        const remoteState = await loadCloudState(uid);
         if (cancelled) return;
 
-        if (data.state && typeof data.state === 'object' && !dirtyDuringHydrationRef.current) {
+        if (remoteState && !dirtyDuringHydrationRef.current) {
           skipNextPushRef.current = true;
-          applyRemoteState(data.state);
+          applyRemoteState(remoteState);
           showToast('Données synchronisées depuis votre compte');
         } else {
           // Very first login (or local changes happened during fetch): save current local state
-          const pushRes = await authFetch('/api/state', {
-            method: 'PUT',
-            body: JSON.stringify({ state: stateRef.current }),
-          });
-          if (!pushRes.ok) {
-            throw new Error('Impossible d’enregistrer vos données initiales.');
-          }
+          await saveCloudState(uid, stateRef.current);
           showToast(
             dirtyDuringHydrationRef.current
               ? 'Vos modifications locales ont été synchronisées'
@@ -242,7 +230,7 @@ export default function App() {
     };
   }, [cloudAuth.user?.uid, applyRemoteState, showToast]);
 
-  // Save state changes to PostgreSQL (debounced) when signed in & hydrated
+  // Save state changes to cloud storage (Firestore or PostgreSQL API, debounced)
   useEffect(() => {
     if (initialMountRef.current) {
       initialMountRef.current = false;
@@ -276,13 +264,7 @@ export default function App() {
       saveTimerRef.current = null;
       hasPendingSaveRef.current = false;
       try {
-        const res = await authFetch('/api/state', {
-          method: 'PUT',
-          body: JSON.stringify({ state }),
-        });
-        if (!res.ok) {
-          throw new Error('Sauvegarde refusée.');
-        }
+        await saveCloudState(uid, state);
         setCloudError(null);
       } catch (err) {
         console.error('Cloud save failed:', err);
@@ -303,12 +285,7 @@ export default function App() {
         saveTimerRef.current = null;
       }
       hasPendingSaveRef.current = false;
-      const body = JSON.stringify({ state: stateRef.current });
-      void authFetch('/api/state', {
-        method: 'PUT',
-        body,
-        keepalive: body.length < 60_000,
-      }).catch(() => {
+      void saveCloudState(uid, stateRef.current, { keepalive: true }).catch(() => {
         // LocalStorage already holds the latest snapshot
       });
     };
