@@ -1,0 +1,314 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-lavender-accent: #6F5FF8;
+
+  /* Surfaces & ink mapped dynamically via CSS variables for seamless light/dark mode */
+  --color-surface-canvas: var(--surface-canvas);
+  --color-surface-lowest: var(--surface-lowest);
+  --color-surface-low: var(--surface-low);
+  --color-surface-container: var(--surface-container);
+  --color-surface-high: var(--surface-high);
+  --color-surface-highest: var(--surface-highest);
+  --color-surface-variant: var(--surface-variant);
+
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-outline-soft: var(--outline-soft);
+  --color-outline-strong: var(--outline-strong);
+
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-primary-container: var(--primary-container);
+  --color-on-primary-container: var(--on-primary-container);
+  --color-secondary: var(--secondary);
+  --color-secondary-container: var(--secondary-container);
+  --color-on-secondary-container: var(--on-secondary-container);
+
+  --color-inverse-surface: var(--inverse-surface);
+  --color-inverse-on-surface: var(--inverse-on-surface);
+
+  --font-headline: "Crimson Pro", Georgia, serif;
+  --font-body: "Commissioner", system-ui, -apple-system, sans-serif;
+  --font-mono: "Source Code Pro", ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: light;
+  --surface-canvas: #F8F9FF;
+  --surface-lowest: #FFFFFF;
+  --surface-low: #F2F3F9;
+  --surface-container: #ECEEF3;
+  --surface-high: #E7E8EE;
+  --surface-highest: #E1E2E8;
+  --surface-variant: #E4E0F4;
+
+  --ink: #191C20;
+  --ink-muted: #474555;
+  --outline-soft: #C8C4D7;
+  --outline-strong: #787586;
+
+  --primary: #452ECD;
+  --on-primary: #FFFFFF;
+  --primary-container: #5E4CE6;
+  --on-primary-container: #E6E1FF;
+  --secondary: #5A4CC3;
+  --secondary-container: #E4DFFF;
+  --on-secondary-container: #260491;
+
+  --inverse-surface: #2E3135;
+  --inverse-on-surface: #EFF0F6;
+}
+
+.dark {
+  color-scheme: dark;
+  --surface-canvas: #111418;
+  --surface-lowest: #191C20;
+  --surface-low: #1D2024;
+  --surface-container: #22252A;
+  --surface-high: #272A2F;
+  --surface-highest: #323539;
+  --surface-variant: #2E2B42;
+
+  --ink: #E6E7EE;
+  --ink-muted: #C2BED4;
+  --outline-soft: #3F3D4E;
+  --outline-strong: #928EA1;
+
+  --primary: #C6C0FF;
+  --on-primary: #210085;
+  --primary-container: #5E4CE6;
+  --on-primary-container: #ECE8FF;
+  --secondary: #B8AFFF;
+  --secondary-container: #4433AD;
+  --on-secondary-container: #ECE8FF;
+
+  --inverse-surface: #E1E2E8;
+  --inverse-on-surface: #191C20;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: var(--surface-canvas);
+    color: var(--ink);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition: background-color 200ms cubic-bezier(0.2, 0, 0, 1), color 200ms cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    outline-color: var(--primary);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.safe-pb {
+  padding-bottom: max(env(safe-area-inset-bottom, 0px), 0px);
+}
+
+@keyframes gentle-breathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.92;
+  }
+  50% {
+    transform: scale(1.055);
+    opacity: 1;
+  }
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes modal-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modal-sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 14px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes check-pop {
+  0% {
+    transform: scale(0.82);
+  }
+  55% {
+    transform: scale(1.16);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes bar-grow-y {
+  from {
+    transform: scaleY(0);
+    opacity: 0.4;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes bar-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes focus-halo {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1.07);
+    opacity: 0.1;
+  }
+}
+
+@keyframes flame-soft {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+  }
+  50% {
+    transform: translateY(-1.5px) scale(1.06);
+  }
+}
+
+.animate-breathe {
+  animation: gentle-breathe 4s ease-in-out infinite;
+}
+
+.animate-page-enter {
+  animation: page-enter 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-card-enter {
+  animation: card-enter 320ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-modal-backdrop {
+  animation: modal-backdrop-in 180ms ease-out both;
+}
+
+.animate-modal-sheet {
+  animation: modal-sheet-in 260ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-toast-in {
+  animation: toast-in 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-pop {
+  animation: check-pop 280ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.animate-bar-y {
+  transform-origin: bottom;
+  animation: bar-grow-y 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-bar-x {
+  transform-origin: left;
+  animation: bar-grow-x 550ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-focus-halo {
+  animation: focus-halo 2.6s ease-in-out infinite;
+}
+
+.animate-flame {
+  animation: flame-soft 2.8s ease-in-out infinite;
+}
+
+.card-hover {
+  transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 180ms ease-out;
+}
+
+.card-hover:hover {
+  transform: translateY(-2px);
+}
+
+.ring-smooth {
+  transition: stroke-dashoffset 600ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-breathe,
+  .animate-page-enter,
+  .animate-card-enter,
+  .animate-modal-backdrop,
+  .animate-modal-sheet,
+  .animate-toast-in,
+  .animate-pop,
+  .animate-bar-y,
+  .animate-bar-x,
+  .animate-focus-halo,
+  .animate-flame {
+    animation: none !important;
+  }
+  .card-hover:hover {
+    transform: none;
+  }
+  * {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

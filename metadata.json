@@ -1,0 +1,6 @@
+{
+  "name": "Sérénité & Élan",
+  "description": "Compagnon quotidien de sérénité, d'organisation autour des 5 prières, de concentration profonde et de suivi de régularité — stocké localement sur votre appareil.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

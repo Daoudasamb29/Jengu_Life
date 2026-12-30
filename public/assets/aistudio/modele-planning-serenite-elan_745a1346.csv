@@ -1,0 +1,49 @@
+﻿Type;Jour ou Priere;Domaine;Titre;Duree (min);Alarme (HH:MM)
+Jour;Fajr;Spirituel;Invocation & intention du matin;10;06:20
+Jour;Dhuhr;Creation;Session travail profond;45;13:30
+Jour;Dhuhr;Lecture;Lecture concentree — 20 pages;25;14:30
+Jour;Asr;Corps;Renforcement par series (4 x 12);15;16:40
+Jour;Maghrib;Mental;Respiration guidee — 3 min;5;19:00
+Jour;Isha;Mental;Preparer les priorites de demain;10;20:30
+Semaine;Lun;Spirituel;Définir une intention claire après Fajr;;
+Semaine;Lun;Corps;Marche rapide de 20 minutes;;
+Semaine;Lun;Mental;Journal de 3 lignes le matin;;
+Semaine;Lun;Parole & Confiance;Prendre la parole avec calme en réunion;;
+Semaine;Lun;Lecture;15 pages d’un essai inspirant;;
+Semaine;Lun;Création;Planifier les 3 priorités de la semaine;;
+Semaine;Mar;Spirituel;Lecture apaisée d’une sourate au matin;;
+Semaine;Mar;Corps;Étirements complets — 12 min;;
+Semaine;Mar;Mental;5 min sans écran après Dhuhr;;
+Semaine;Mar;Parole & Confiance;Résumer une idée en 60 secondes;;
+Semaine;Mar;Lecture;20 pages en fin d’après-midi;;
+Semaine;Mar;Création;Un bloc Focus de 45 min sans notification;;
+Semaine;Mer;Spirituel;10 min de recueillement après Fajr;;
+Semaine;Mer;Corps;4 séries de renforcement (15 min);;
+Semaine;Mer;Mental;3 min de respiration guidée;;
+Semaine;Mer;Parole & Confiance;Lire à voix haute 5 min avec assurance;;
+Semaine;Mer;Lecture;Lire 20 pages sans distraction;;
+Semaine;Mer;Création;Avancer 45 min sur le projet mobile;;
+Semaine;Jeu;Spirituel;Gratitude du soir avant Isha;;
+Semaine;Jeu;Corps;Gainage & mobilité — 10 min;;
+Semaine;Jeu;Mental;Cohérence cardiaque — 3 min;;
+Semaine;Jeu;Parole & Confiance;Écouter sans interrompre pendant un échange;;
+Semaine;Jeu;Lecture;Lire 20 pages avant Maghrib;;
+Semaine;Jeu;Création;Finaliser une petite tâche en attente;;
+Semaine;Ven;Spirituel;Recueillement et préparation tôt pour Jumuah;;
+Semaine;Ven;Corps;Marche tranquille en plein air (25 min);;
+Semaine;Ven;Mental;Écrire 3 choses positives de la semaine;;
+Semaine;Ven;Parole & Confiance;Appeler un proche pour prendre des nouvelles;;
+Semaine;Ven;Lecture;Relire ses passages soulignés;;
+Semaine;Ven;Création;Ranger son espace de travail pour lundi;;
+Semaine;Sam;Spirituel;Moment calme de méditation au lever;;
+Semaine;Sam;Corps;Séance sport complète — 30 min;;
+Semaine;Sam;Mental;Demi-journée sans réseaux sociaux;;
+Semaine;Sam;Parole & Confiance;Partager un apprentissage avec un ami;;
+Semaine;Sam;Lecture;30 pages de lecture plaisir;;
+Semaine;Sam;Création;Session créative libre de 60 min;;
+Semaine;Dim;Spirituel;Prières apaisées & lecture de fin de semaine;;
+Semaine;Dim;Corps;Étirements doux & hydratation;;
+Semaine;Dim;Mental;Compléter le bilan du dimanche;;
+Semaine;Dim;Parole & Confiance;Exprimer une gratitude sincère à la famille;;
+Semaine;Dim;Lecture;Préparer le livre de la semaine suivante;;
+Semaine;Dim;Création;Choisir les 3 objectifs phares de lundi;;

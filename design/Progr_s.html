@@ -1,0 +1,499 @@
+<!DOCTYPE html><html lang="fr"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Progrès — Sérénité &amp; Élan</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="4b2253e26a535e0f===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'lavender-accent': '#6F5FF8',
+        'light-primary': '#452ECD',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#5E4CE6',
+        'light-on-primary-container': '#E6E1FF',
+        'light-secondary': '#5A4CC3',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E4DFFF',
+        'light-on-secondary-container': '#260491',
+        'light-tertiary': '#823900',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#A74B00',
+        'light-on-tertiary-container': '#FFDECE',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#F8F9FF',
+        'light-on-background': '#191C20',
+        'light-surface': '#F8F9FF',
+        'light-surface-dim': '#D8DAE0',
+        'light-surface-bright': '#F8F9FF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F2F3F9',
+        'light-surface-container': '#ECEEF3',
+        'light-surface-container-high': '#E7E8EE',
+        'light-surface-container-highest': '#E1E2E8',
+        'light-on-surface': '#191C20',
+        'light-surface-variant': '#E4E0F4',
+        'light-on-surface-variant': '#474555',
+        'light-outline': '#787586',
+        'light-outline-variant': '#C8C4D7',
+        'light-inverse-surface': '#2E3135',
+        'light-inverse-on-surface': '#EFF0F6',
+        'light-inverse-primary': '#C6C0FF',
+        'dark-primary': '#C6C0FF',
+        'dark-on-primary': '#2700A1',
+        'dark-primary-container': '#5E4CE6',
+        'dark-on-primary-container': '#E6E1FF',
+        'dark-secondary': '#C7BFFF',
+        'dark-on-secondary': '#2A0F94',
+        'dark-secondary-container': '#4433AD',
+        'dark-on-secondary-container': '#B8AFFF',
+        'dark-tertiary': '#FFB68D',
+        'dark-on-tertiary': '#532200',
+        'dark-tertiary-container': '#A74B00',
+        'dark-on-tertiary-container': '#FFDECE',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#111418',
+        'dark-on-background': '#E1E2E8',
+        'dark-surface': '#111418',
+        'dark-surface-dim': '#111418',
+        'dark-surface-bright': '#37393E',
+        'dark-surface-container-lowest': '#0C0E12',
+        'dark-surface-container-low': '#191C20',
+        'dark-surface-container': '#1D2024',
+        'dark-surface-container-high': '#272A2F',
+        'dark-surface-container-highest': '#323539',
+        'dark-on-surface': '#E1E2E8',
+        'dark-surface-variant': '#474555',
+        'dark-on-surface-variant': '#C8C4D7',
+        'dark-outline': '#928EA1',
+        'dark-outline-variant': '#474555',
+        'dark-inverse-surface': '#E1E2E8',
+        'dark-inverse-on-surface': '#2E3135',
+        'dark-inverse-primary': '#5643DE',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '14px',
+        'lg': '18px',
+        'xl': '22px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Crimson Pro"', 'sans-serif'],
+        'headline': ['"Crimson Pro"', 'sans-serif'],
+        'title': ['"Commissioner"', 'sans-serif'],
+        'body': ['"Commissioner"', 'sans-serif'],
+        'label': ['"Commissioner"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '46px', letterSpacing: '-0.5px', fontWeight: '600' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-lg': ['28px', { lineHeight: '34px', letterSpacing: '-0.2px', fontWeight: '600' }],
+        'headline-md': ['22px', { lineHeight: '28px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '20px', fontWeight: '600' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+  <div class="min-h-screen max-w-[430px] mx-auto bg-light-surface flex flex-col justify-between pb-28">
+    <main class="px-page-margin pt-gutter-xl flex flex-col gap-gutter-xl">
+
+      <!-- En-tête -->
+      <header class="flex flex-col gap-gutter-xs">
+        <span class="font-label text-label-sm uppercase text-light-secondary" data-design-text-token="label-sm">Constance · Seuil 70 %</span>
+        <h1 class="font-headline text-display-lg-mobile text-light-on-surface text-balance" data-design-text-token="display-lg-mobile">
+          Progrès
+        </h1>
+        <p class="font-body text-body-md text-light-on-surface-variant text-pretty" data-design-text-token="body-md">
+          Rater un jour n&#39;efface rien. Ta régularité se construit sur la durée.
+        </p>
+      </header>
+
+      <!-- Carte Série de jours -->
+      <!-- COMPONENT: card-elevated -->
+      <section data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" aria-label="Série de jours" class="rounded-xl bg-light-surface-container-lowest p-gutter-xl shadow-sm border border-light-outline-variant/40 flex flex-col gap-gutter-lg">
+        <div class="flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <span class="font-label text-label-sm uppercase text-light-secondary" data-design-text-token="label-sm">Série actuelle</span>
+            <div class="flex items-baseline gap-gutter-sm">
+              <span class="font-headline text-headline-lg text-light-primary tabular-nums" data-design-text-token="headline-lg">14 jours</span>
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Record : 21 j</span>
+            </div>
+          </div>
+          <span class="w-12 h-12 rounded-full bg-light-secondary-container text-light-on-secondary-container inline-flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-2xl" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">local_fire_department</span>
+          </span>
+        </div>
+
+        <div class="grid grid-cols-7 gap-gutter-xs text-center">
+          <div class="flex flex-col items-center gap-gutter-xs">
+            <span class="w-8 h-8 rounded-full bg-light-primary text-light-on-primary inline-flex items-center justify-center">
+              <span class="material-symbols-outlined text-base" aria-hidden="true">check</span>
+            </span>
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">L</span>
+          </div>
+          <div class="flex flex-col items-center gap-gutter-xs">
+            <span class="w-8 h-8 rounded-full bg-light-primary text-light-on-primary inline-flex items-center justify-center">
+              <span class="material-symbols-outlined text-base" aria-hidden="true">check</span>
+            </span>
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">M</span>
+          </div>
+          <div class="flex flex-col items-center gap-gutter-xs">
+            <span class="w-8 h-8 rounded-full bg-light-primary-container text-light-on-primary inline-flex items-center justify-center ring-2 ring-light-secondary-container">
+              <span class="material-symbols-outlined text-base" aria-hidden="true">check</span>
+            </span>
+            <span class="font-label text-label-sm text-light-primary" data-design-text-token="label-sm">M</span>
+          </div>
+          <div class="flex flex-col items-center gap-gutter-xs">
+            <span class="w-8 h-8 rounded-full bg-light-surface-container text-light-on-surface-variant inline-flex items-center justify-center">
+              <span class="font-mono text-mono-md" data-design-text-token="mono-md">·</span>
+            </span>
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">J</span>
+          </div>
+          <div class="flex flex-col items-center gap-gutter-xs">
+            <span class="w-8 h-8 rounded-full bg-light-surface-container text-light-on-surface-variant inline-flex items-center justify-center">
+              <span class="font-mono text-mono-md" data-design-text-token="mono-md">·</span>
+            </span>
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">V</span>
+          </div>
+          <div class="flex flex-col items-center gap-gutter-xs">
+            <span class="w-8 h-8 rounded-full bg-light-surface-container text-light-on-surface-variant inline-flex items-center justify-center">
+              <span class="font-mono text-mono-md" data-design-text-token="mono-md">·</span>
+            </span>
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">S</span>
+          </div>
+          <div class="flex flex-col items-center gap-gutter-xs">
+            <span class="w-8 h-8 rounded-full bg-light-surface-container text-light-on-surface-variant inline-flex items-center justify-center">
+              <span class="font-mono text-mono-md" data-design-text-token="mono-md">·</span>
+            </span>
+            <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">D</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Graphiques Semaine & Mois -->
+      <section aria-label="Graphique de progression" class="rounded-xl bg-light-surface-container-lowest p-gutter-xl shadow-sm border border-light-outline-variant/40 flex flex-col gap-gutter-lg">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">Régularité</h2>
+            <span id="chart-avg" class="font-mono text-mono-md text-light-primary tabular-nums" data-design-text-token="mono-md">82 % en moyenne</span>
+          </div>
+
+          <!-- COMPONENT: tabs-horizontal -->
+          <div data-component-id="tabs-horizontal" data-component-type="tabs" data-component-variant="horizontal">
+            <div role="tablist" aria-label="Période" class="inline-flex p-gutter-xs rounded-full bg-light-surface-container border border-light-outline-variant/40 gap-gutter-xs">
+              <button role="tab" id="tab-semaine" aria-selected="true" aria-controls="panel-semaine" tabindex="0" class="period-tab px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-sm">
+                <span data-design-text-token="label-sm">Semaine</span>
+              </button>
+              <button role="tab" id="tab-mois" aria-selected="false" aria-controls="panel-mois" tabindex="-1" class="period-tab px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant font-label text-label-sm">
+                <span data-design-text-token="label-sm">Mois</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panneau Semaine -->
+        <div role="tabpanel" id="panel-semaine" aria-labelledby="tab-semaine" class="flex flex-col gap-gutter-sm">
+          <div class="relative h-36 flex items-end justify-between gap-gutter-sm pt-gutter-md">
+            <!-- Ligne repère 70 % -->
+            <div class="absolute left-0 right-0 bottom-[70%] border-t border-dashed border-light-secondary/60 pointer-events-none flex justify-end">
+              <span class="font-label text-label-sm text-light-secondary -mt-4 bg-light-surface-container-lowest px-gutter-xs" data-design-text-token="label-sm">70 %</span>
+            </div>
+
+            <div class="flex-1 h-full flex flex-col items-center justify-end gap-gutter-xs">
+              <div class="w-full max-w-[24px] h-[85%] rounded-t-sm bg-light-primary"></div>
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">L</span>
+            </div>
+            <div class="flex-1 h-full flex flex-col items-center justify-end gap-gutter-xs">
+              <div class="w-full max-w-[24px] h-[75%] rounded-t-sm bg-light-primary"></div>
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">M</span>
+            </div>
+            <div class="flex-1 h-full flex flex-col items-center justify-end gap-gutter-xs">
+              <div class="w-full max-w-[24px] h-[88%] rounded-t-sm bg-light-primary-container"></div>
+              <span class="font-label text-label-sm text-light-primary" data-design-text-token="label-sm">M</span>
+            </div>
+            <div class="flex-1 h-full flex flex-col items-center justify-end gap-gutter-xs">
+              <div class="w-full max-w-[24px] h-[60%] rounded-t-sm bg-light-surface-variant"></div>
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">J</span>
+            </div>
+            <div class="flex-1 h-full flex flex-col items-center justify-end gap-gutter-xs">
+              <div class="w-full max-w-[24px] h-[90%] rounded-t-sm bg-light-primary"></div>
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">V</span>
+            </div>
+            <div class="flex-1 h-full flex flex-col items-center justify-end gap-gutter-xs">
+              <div class="w-full max-w-[24px] h-[72%] rounded-t-sm bg-light-primary"></div>
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">S</span>
+            </div>
+            <div class="flex-1 h-full flex flex-col items-center justify-end gap-gutter-xs">
+              <div class="w-full max-w-[24px] h-[80%] rounded-t-sm bg-light-primary"></div>
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">D</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Panneau Mois -->
+        <div role="tabpanel" id="panel-mois" aria-labelledby="tab-mois" hidden class="flex flex-col gap-gutter-sm">
+          <div class="relative h-36 flex items-end justify-between gap-gutter-md pt-gutter-md">
+            <div class="absolute left-0 right-0 bottom-[70%] border-t border-dashed border-light-secondary/60 pointer-events-none flex justify-end">
+              <span class="font-label text-label-sm text-light-secondary -mt-4 bg-light-surface-container-lowest px-gutter-xs" data-design-text-token="label-sm">70 %</span>
+            </div>
+
+            <div class="flex-1 h-full flex flex-col items-center justify-end gap-gutter-xs">
+              <div class="w-full max-w-[36px] h-[74%] rounded-t-sm bg-light-primary"></div>
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Sem. 1</span>
+            </div>
+            <div class="flex-1 h-full flex flex-col items-center justify-end gap-gutter-xs">
+              <div class="w-full max-w-[36px] h-[79%] rounded-t-sm bg-light-primary"></div>
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Sem. 2</span>
+            </div>
+            <div class="flex-1 h-full flex flex-col items-center justify-end gap-gutter-xs">
+              <div class="w-full max-w-[36px] h-[85%] rounded-t-sm bg-light-primary"></div>
+              <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">Sem. 3</span>
+            </div>
+            <div class="flex-1 h-full flex flex-col items-center justify-end gap-gutter-xs">
+              <div class="w-full max-w-[36px] h-[82%] rounded-t-sm bg-light-primary-container"></div>
+              <span class="font-label text-label-sm text-light-primary" data-design-text-token="label-sm">Sem. 4</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Équilibre entre domaines -->
+      <section aria-label="Équilibre entre domaines" class="rounded-xl bg-light-surface-container-lowest p-gutter-xl shadow-sm border border-light-outline-variant/40 flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between">
+          <h2 class="font-title text-title-lg text-light-on-surface" data-design-text-token="title-lg">Équilibre des 6 domaines</h2>
+          <span class="font-label text-label-sm text-light-on-surface-variant" data-design-text-token="label-sm">7 derniers jours</span>
+        </div>
+
+        <div class="flex flex-col gap-gutter-md">
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex justify-between">
+              <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Spirituel</span>
+              <span class="font-mono text-mono-md text-light-primary tabular-nums" data-design-text-token="mono-md">88 %</span>
+            </div>
+            <div class="h-2 rounded-full bg-light-surface-container overflow-hidden">
+              <div class="h-full w-[88%] rounded-full bg-light-primary"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex justify-between">
+              <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Création</span>
+              <span class="font-mono text-mono-md text-light-primary tabular-nums" data-design-text-token="mono-md">84 %</span>
+            </div>
+            <div class="h-2 rounded-full bg-light-surface-container overflow-hidden">
+              <div class="h-full w-[84%] rounded-full bg-light-primary"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex justify-between">
+              <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Lecture</span>
+              <span class="font-mono text-mono-md text-light-primary tabular-nums" data-design-text-token="mono-md">76 %</span>
+            </div>
+            <div class="h-2 rounded-full bg-light-surface-container overflow-hidden">
+              <div class="h-full w-[76%] rounded-full bg-light-primary"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex justify-between">
+              <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Mental</span>
+              <span class="font-mono text-mono-md text-light-primary tabular-nums" data-design-text-token="mono-md">72 %</span>
+            </div>
+            <div class="h-2 rounded-full bg-light-surface-container overflow-hidden">
+              <div class="h-full w-[72%] rounded-full bg-light-primary"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex justify-between">
+              <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Corps</span>
+              <span class="font-mono text-mono-md text-light-on-surface-variant tabular-nums" data-design-text-token="mono-md">65 %</span>
+            </div>
+            <div class="h-2 rounded-full bg-light-surface-container overflow-hidden">
+              <div class="h-full w-[65%] rounded-full bg-light-secondary"></div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs">
+            <div class="flex justify-between">
+              <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Parole &amp; Confiance</span>
+              <span class="font-mono text-mono-md text-light-on-surface-variant tabular-nums" data-design-text-token="mono-md">60 %</span>
+            </div>
+            <div class="h-2 rounded-full bg-light-surface-container overflow-hidden">
+              <div class="h-full w-[60%] rounded-full bg-light-secondary"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Bilan du dimanche -->
+      <!-- COMPONENT: card-action -->
+      <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="rounded-xl bg-light-primary-container text-light-on-primary p-gutter-xl shadow-sm flex flex-col gap-gutter-md">
+        <header class="flex items-center justify-between gap-gutter-sm">
+          <span class="font-label text-label-sm uppercase text-light-on-primary" data-design-text-token="label-sm">Bilan du dimanche</span>
+          <span class="px-gutter-sm py-gutter-xs rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-sm" data-design-text-token="label-sm">Prêt</span>
+        </header>
+
+        <div class="flex flex-col gap-gutter-xs">
+          <h2 class="font-headline text-headline-md text-light-on-primary text-balance" data-design-text-token="headline-md">
+            Une semaine solide et apaisée
+          </h2>
+          <p class="font-body text-body-md text-light-on-primary-container text-pretty" data-design-text-token="body-md">
+            Point fort : Spirituel (88 %). Pour la semaine prochaine, garde Parole &amp; Confiance à 5 min par jour.
+          </p>
+        </div>
+
+        <div id="sunday-details" hidden class="rounded-lg bg-light-primary/40 p-gutter-md flex flex-col gap-gutter-xs">
+          <span class="font-label text-label-sm text-light-on-primary" data-design-text-token="label-sm">Note enregistrée</span>
+          <p class="font-body text-body-md text-light-on-primary-container" data-design-text-token="body-md">
+            Les créneaux après Dhuhr fonctionnent le mieux pour la lecture.
+          </p>
+        </div>
+
+        <footer>
+          <button type="button" id="btn-sunday-review" class="inline-flex items-center justify-center gap-gutter-xs min-h-[44px] px-gutter-lg py-gutter-sm rounded-full bg-light-secondary-container text-light-on-secondary-container font-label text-label-lg transition-transform duration-state-change active:scale-95">
+            <span id="sunday-btn-label" data-design-text-token="label-lg">Lire le bilan complet</span>
+          </button>
+        </footer>
+      </article>
+
+    </main>
+
+    <!-- Barre d'onglets inférieure (5 entrées, Progrès actif) -->
+    <nav aria-label="Navigation principale" class="fixed bottom-0 left-0 right-0 z-30 bg-light-surface-container-lowest border-t border-light-outline-variant/50">
+      <div class="max-w-[430px] mx-auto px-gutter-md h-20 grid grid-cols-5 items-center">
+        <a href="#aujourdhui" class="flex flex-col items-center justify-center gap-gutter-xs text-light-on-surface-variant hover:text-light-primary">
+          <span class="material-symbols-outlined" aria-hidden="true">today</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Aujourd&#39;hui</span>
+        </a>
+        <a href="#programme" class="flex flex-col items-center justify-center gap-gutter-xs text-light-on-surface-variant hover:text-light-primary">
+          <span class="material-symbols-outlined" aria-hidden="true">calendar_month</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Programme</span>
+        </a>
+        <div class="flex flex-col items-center justify-center -mt-6">
+          <a href="#focus" aria-label="Focus" class="w-14 h-14 rounded-full bg-light-primary text-light-on-primary shadow-md border-4 border-light-surface flex items-center justify-center transition-transform duration-state-change active:scale-95">
+            <span class="material-symbols-outlined text-2xl text-light-secondary-container" aria-hidden="true">center_focus_strong</span>
+          </a>
+          <span class="font-label text-label-sm text-light-on-surface-variant mt-gutter-xs" data-design-text-token="label-sm">Focus</span>
+        </div>
+        <a href="#progres" aria-current="page" class="flex flex-col items-center justify-center gap-gutter-xs text-light-primary">
+          <span class="material-symbols-outlined" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">bar_chart</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Progrès</span>
+        </a>
+        <a href="#profil" class="flex flex-col items-center justify-center gap-gutter-xs text-light-on-surface-variant hover:text-light-primary">
+          <span class="material-symbols-outlined" aria-hidden="true">person</span>
+          <span class="font-label text-label-sm" data-design-text-token="label-sm">Profil</span>
+        </a>
+      </div>
+    </nav>
+  </div>
+
+  <script>
+    (function () {
+      const tabSem = document.getElementById('tab-semaine');
+      const tabMois = document.getElementById('tab-mois');
+      const panelSem = document.getElementById('panel-semaine');
+      const panelMois = document.getElementById('panel-mois');
+      const avgEl = document.getElementById('chart-avg');
+
+      function selectPeriod(period) {
+        if (period === 'semaine') {
+          tabSem.setAttribute('aria-selected', 'true');
+          tabMois.setAttribute('aria-selected', 'false');
+          tabSem.className = 'period-tab px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-sm';
+          tabMois.className = 'period-tab px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant font-label text-label-sm';
+          panelSem.hidden = false;
+          panelMois.hidden = true;
+          avgEl.textContent = '82 % en moyenne';
+        } else {
+          tabMois.setAttribute('aria-selected', 'true');
+          tabSem.setAttribute('aria-selected', 'false');
+          tabMois.className = 'period-tab px-gutter-md py-gutter-xs rounded-full bg-light-primary text-light-on-primary font-label text-label-sm';
+          tabSem.className = 'period-tab px-gutter-md py-gutter-xs rounded-full text-light-on-surface-variant font-label text-label-sm';
+          panelMois.hidden = false;
+          panelSem.hidden = true;
+          avgEl.textContent = '80 % sur 30 jours';
+        }
+      }
+
+      tabSem.addEventListener('click', () => selectPeriod('semaine'));
+      tabMois.addEventListener('click', () => selectPeriod('mois'));
+
+      const sundayDetails = document.getElementById('sunday-details');
+      const sundayLabel = document.getElementById('sunday-btn-label');
+      document.getElementById('btn-sunday-review').addEventListener('click', () => {
+        const isHidden = sundayDetails.hidden;
+        sundayDetails.hidden = !isHidden;
+        sundayLabel.textContent = isHidden ? 'Masquer le bilan' : 'Lire le bilan complet';
+      });
+    })();
+  </script>
+
+
+</body></html>
