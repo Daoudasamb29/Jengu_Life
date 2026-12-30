@@ -103,10 +103,15 @@ async function startServer() {
           next();
           return;
         }
-        const patched = result.code.replace(
-          /transport\.connect\(createHMRHandler\(handleMessage\)\);?/,
-          '/* HMR WebSocket disabled */'
-        );
+        const patched = result.code
+          .replace(
+            /transport\.connect\(createHMRHandler\(handleMessage\)\);?/,
+            '/* HMR WebSocket disabled */'
+          )
+          .replace(
+            /throw new SendBeforeConnectError\("send was called before connect"\);?/g,
+            'return;'
+          );
         res.setHeader('Content-Type', 'application/javascript');
         res.setHeader('Cache-Control', 'no-cache');
         res.send(patched);
