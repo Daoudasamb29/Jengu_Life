@@ -80,6 +80,8 @@ export function AujourdhuiScreen({
   const [dragX, setDragX] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const dragStartRef = useRef(0);
+  const pointerDownXRef = useRef(0);
+  const didDragRef = useRef(false);
 
   const prayerTimes = getCityPrayerTimes(selectedCity, prayerOffsets);
 
@@ -98,7 +100,7 @@ export function AujourdhuiScreen({
     null;
 
   const currentPrayerIdx = PRAYER_ORDER.indexOf(currentPrayer);
-  const nextPrayerName = PRAYER_ORDER[Math.min(currentPrayerIdx + 1, PRAYER_ORDER.length - 1)];
+  const nextPrayerName = PRAYER_ORDER[(currentPrayerIdx + 1) % PRAYER_ORDER.length];
 
   const handleTaskToggle = (task: DailyTask) => {
     const becameDone = onToggleTask(task.id);
@@ -116,15 +118,28 @@ export function AujourdhuiScreen({
     setDragX(0);
   };
 
+  const handleSwipeButtonClick = () => {
+    if (didDragRef.current) {
+      didDragRef.current = false;
+      return;
+    }
+    handleCompletePriority();
+  };
+
   const handlePointerDown = (e: PointerEvent<HTMLButtonElement>) => {
     if (!priorityTask) return;
     e.currentTarget.setPointerCapture(e.pointerId);
+    pointerDownXRef.current = e.clientX;
     dragStartRef.current = e.clientX - dragX;
+    didDragRef.current = false;
     setIsDragging(true);
   };
 
   const handlePointerMove = (e: PointerEvent<HTMLButtonElement>) => {
     if (!isDragging || !trackRef.current) return;
+    if (Math.abs(e.clientX - pointerDownXRef.current) > 6) {
+      didDragRef.current = true;
+    }
     const maxTravel = Math.max(0, trackRef.current.clientWidth - 48);
     const next = Math.max(0, Math.min(maxTravel, e.clientX - dragStartRef.current));
     setDragX(next);
@@ -135,6 +150,7 @@ export function AujourdhuiScreen({
     const maxTravel = Math.max(0, trackRef.current.clientWidth - 48);
     setIsDragging(false);
     if (maxTravel > 0 && dragX >= maxTravel * 0.65) {
+      didDragRef.current = true;
       handleCompletePriority();
     } else {
       setDragX(0);
@@ -344,7 +360,7 @@ export function AujourdhuiScreen({
                   </span>
                   <button
                     type="button"
-                    onClick={handleCompletePriority}
+                    onClick={handleSwipeButtonClick}
                     onPointerDown={handlePointerDown}
                     onPointerMove={handlePointerMove}
                     onPointerUp={handlePointerUp}

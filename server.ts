@@ -14,15 +14,70 @@ import type { AppState } from './src/types.ts';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+function isFiniteNonNegative(value: unknown): boolean {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
 function isValidAppStatePayload(value: unknown): value is AppState {
-  if (!value || typeof value !== 'object') return false;
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const candidate = value as Partial<AppState>;
-  return (
-    Array.isArray(candidate.tasks) &&
-    Array.isArray(candidate.programDays) &&
-    typeof candidate.userName === 'string' &&
-    typeof candidate.fullName === 'string'
+  if (
+    typeof candidate.userName !== 'string' ||
+    candidate.userName.length > 100 ||
+    typeof candidate.fullName !== 'string' ||
+    candidate.fullName.length > 150
+  ) {
+    return false;
+  }
+  if (!Array.isArray(candidate.tasks) || candidate.tasks.length > 500) {
+    return false;
+  }
+  const tasksValid = candidate.tasks.every(
+    (t) =>
+      t &&
+      typeof t === 'object' &&
+      typeof t.id === 'string' &&
+      typeof t.title === 'string' &&
+      t.title.length <= 300 &&
+      typeof t.prayer === 'string' &&
+      typeof t.domain === 'string' &&
+      isFiniteNonNegative(t.durationMin) &&
+      typeof t.done === 'boolean'
   );
+  if (!tasksValid) return false;
+  if (!Array.isArray(candidate.programDays) || candidate.programDays.length > 31) {
+    return false;
+  }
+  const daysValid = candidate.programDays.every(
+    (d) =>
+      d &&
+      typeof d === 'object' &&
+      typeof d.dayIndex === 'number' &&
+      Array.isArray(d.challenges) &&
+      d.challenges.length <= 100
+  );
+  if (!daysValid) return false;
+  if (
+    candidate.avatarDataUrl !== undefined &&
+    (typeof candidate.avatarDataUrl !== 'string' ||
+      candidate.avatarDataUrl.length > 512_000 ||
+      !candidate.avatarDataUrl.startsWith('data:image/'))
+  ) {
+    return false;
+  }
+  if (candidate.xpPoints !== undefined && !isFiniteNonNegative(candidate.xpPoints)) {
+    return false;
+  }
+  if (candidate.streakDays !== undefined && !isFiniteNonNegative(candidate.streakDays)) {
+    return false;
+  }
+  if (
+    candidate.totalFocusMinutes !== undefined &&
+    !isFiniteNonNegative(candidate.totalFocusMinutes)
+  ) {
+    return false;
+  }
+  return true;
 }
 
 async function startServer() {

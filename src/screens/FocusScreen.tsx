@@ -92,10 +92,12 @@ export function FocusScreen({
   const [wisdomTab, setWisdomTab] = useState<'quotidien' | 'habitudes'>('quotidien');
 
   const completionHandledRef = useRef(false);
+  const endTimeRef = useRef<number | null>(null);
 
   // Sync preset if launched from Aujourd'hui
   useEffect(() => {
     if (!launchPreset) return;
+    endTimeRef.current = null;
     setRunning(false);
     setMode(launchPreset.mode);
     setPresetIdx(0);
@@ -111,28 +113,37 @@ export function FocusScreen({
   }, [launchPreset, onClearLaunchPreset]);
 
   useEffect(() => {
-    if (!running) return;
+    if (!running) {
+      endTimeRef.current = null;
+      return;
+    }
+    if (endTimeRef.current === null) {
+      endTimeRef.current = Date.now() + remainingSeconds * 1000;
+    }
     const id = window.setInterval(() => {
-      setRemainingSeconds((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(id);
-          setRunning(false);
-          setStatusText('Terminé');
-          if (!completionHandledRef.current) {
-            completionHandledRef.current = true;
-            if (soundEnabled) playGentleChime();
-            if (vibrationEnabled && 'vibrate' in navigator) {
-              navigator.vibrate?.([200, 100, 200]);
-            }
-            const creditedMin = Math.max(1, Math.round(totalSeconds / 60));
-            onCompleteSession(creditedMin);
-            onToast(`Session terminée · +${creditedMin} min enregistrées`);
+      if (endTimeRef.current === null) return;
+      const nextRemaining = Math.max(
+        0,
+        Math.ceil((endTimeRef.current - Date.now()) / 1000)
+      );
+      setRemainingSeconds(nextRemaining);
+      if (nextRemaining <= 0) {
+        window.clearInterval(id);
+        endTimeRef.current = null;
+        setRunning(false);
+        setStatusText('Terminé');
+        if (!completionHandledRef.current) {
+          completionHandledRef.current = true;
+          if (soundEnabled) playGentleChime();
+          if (vibrationEnabled && 'vibrate' in navigator) {
+            navigator.vibrate?.([200, 100, 200]);
           }
-          return 0;
+          const creditedMin = Math.max(1, Math.round(totalSeconds / 60));
+          onCompleteSession(creditedMin);
+          onToast(`Session terminée · +${creditedMin} min enregistrées`);
         }
-        return prev - 1;
-      });
-    }, 1000);
+      }
+    }, 250);
     return () => window.clearInterval(id);
   }, [running, soundEnabled, vibrationEnabled, totalSeconds, onCompleteSession, onToast]);
 
@@ -141,6 +152,7 @@ export function FocusScreen({
 
   const handleSelectMode = (nextMode: FocusModeId) => {
     const first = FOCUS_MODES[nextMode].presets[0];
+    endTimeRef.current = null;
     setMode(nextMode);
     setPresetIdx(0);
     setRunning(false);
@@ -154,6 +166,7 @@ export function FocusScreen({
 
   const handleSelectPreset = (idx: number) => {
     const preset = activeModeConfig.presets[idx];
+    endTimeRef.current = null;
     setPresetIdx(idx);
     setRunning(false);
     setTotalSeconds(preset.seconds);
@@ -166,19 +179,23 @@ export function FocusScreen({
 
   const handleToggleTimer = () => {
     if (running) {
+      endTimeRef.current = null;
       setRunning(false);
       setStatusText('En pause');
       return;
     }
+    const startFrom = remainingSeconds === 0 ? totalSeconds : remainingSeconds;
     if (remainingSeconds === 0) {
       setRemainingSeconds(totalSeconds);
       completionHandledRef.current = false;
     }
+    endTimeRef.current = Date.now() + startFrom * 1000;
     setRunning(true);
     setStatusText('En cours');
   };
 
   const handleReset = () => {
+    endTimeRef.current = null;
     setRunning(false);
     setRemainingSeconds(totalSeconds);
     setStatusText('Prêt');
@@ -192,12 +209,22 @@ export function FocusScreen({
   const powerRead = readWisdomPowerIds.includes(currentWisdom.id);
   const friendsRead = readWisdomFriendsIds.includes(currentWisdom.id);
 
-  const breathPhaseCue =
-    mode === 'respiration' && running
-      ? (totalSeconds - remainingSeconds) % 8 < 4
-        ? 'Inspirez doucement…'
-        : 'Expirez lentement…'
-      : customCue || activePreset.cue;
+  const elapsedSeconds = Math.max(0, totalSeconds - remainingSeconds);
+  const breathPhaseCue = (() => {
+    if (mode !== 'respiration' || !running) {
+      return customCue || activePreset.cue;
+    }
+    if (activePreset.id === 'r-1') {
+      return elapsedSeconds % 10 < 4 ? 'Inspirez 4 s…' : 'Expirez 6 s…';
+    }
+    if (activePreset.id === 'r-3') {
+      const phase = elapsedSeconds % 12;
+      if (phase < 4) return 'Inspirez 4 s…';
+      if (phase < 8) return 'Retenez 4 s…';
+      return 'Expirez 4 s…';
+    }
+    return elapsedSeconds % 10 < 5 ? 'Inspirez doucement…' : 'Expirez lentement…';
+  })();
 
   return (
     <div className="flex flex-col gap-6">

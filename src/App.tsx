@@ -68,6 +68,9 @@ export default function App() {
   const [cloudError, setCloudError] = useState<string | null>(null);
   const hydratedUidRef = useRef<string | null>(null);
   const skipNextPushRef = useRef(false);
+  const dirtyDuringHydrationRef = useRef(false);
+  const initialMountRef = useRef(true);
+  const hasPendingSaveRef = useRef(false);
   const stateRef = useRef(state);
   const saveTimerRef = useRef<number | null>(null);
 
@@ -97,6 +100,8 @@ export default function App() {
     const uid = cloudAuth.user?.uid ?? null;
     if (!uid) {
       hydratedUidRef.current = null;
+      dirtyDuringHydrationRef.current = false;
+      hasPendingSaveRef.current = false;
       setCloudError(null);
       if (saveTimerRef.current) {
         window.clearTimeout(saveTimerRef.current);
@@ -108,6 +113,7 @@ export default function App() {
     if (hydratedUidRef.current === uid) return;
 
     let cancelled = false;
+    dirtyDuringHydrationRef.current = false;
     (async () => {
       try {
         setCloudError(null);
@@ -120,12 +126,12 @@ export default function App() {
         };
         if (cancelled) return;
 
-        if (data.state && typeof data.state === 'object') {
+        if (data.state && typeof data.state === 'object' && !dirtyDuringHydrationRef.current) {
           skipNextPushRef.current = true;
           applyRemoteState(data.state);
           showToast('Données synchronisées depuis votre compte');
         } else {
-          // Very first login: preserve all existing local data in PostgreSQL
+          // Very first login (or local changes happened during fetch): save current local state
           const pushRes = await authFetch('/api/state', {
             method: 'PUT',
             body: JSON.stringify({ state: stateRef.current }),
@@ -133,9 +139,14 @@ export default function App() {
           if (!pushRes.ok) {
             throw new Error('Impossible d’enregistrer vos données initiales.');
           }
-          showToast('Vos données locales ont été sauvegardées');
+          showToast(
+            dirtyDuringHydrationRef.current
+              ? 'Vos modifications locales ont été synchronisées'
+              : 'Vos données locales ont été sauvegardées'
+          );
         }
         hydratedUidRef.current = uid;
+        dirtyDuringHydrationRef.current = false;
       } catch (err) {
         if (!cancelled) {
           console.error('Cloud hydration failed:', err);
@@ -153,19 +164,37 @@ export default function App() {
 
   // Save state changes to PostgreSQL (debounced) when signed in & hydrated
   useEffect(() => {
+    if (initialMountRef.current) {
+      initialMountRef.current = false;
+      return;
+    }
+
     const uid = cloudAuth.user?.uid ?? null;
-    if (!uid || hydratedUidRef.current !== uid) return;
+    if (!uid) return;
+
+    if (hydratedUidRef.current !== uid) {
+      dirtyDuringHydrationRef.current = true;
+      return;
+    }
 
     if (skipNextPushRef.current) {
       skipNextPushRef.current = false;
+      if (saveTimerRef.current) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      hasPendingSaveRef.current = false;
       return;
     }
 
     if (saveTimerRef.current) {
       window.clearTimeout(saveTimerRef.current);
     }
+    hasPendingSaveRef.current = true;
 
     saveTimerRef.current = window.setTimeout(async () => {
+      saveTimerRef.current = null;
+      hasPendingSaveRef.current = false;
       try {
         const res = await authFetch('/api/state', {
           method: 'PUT',
@@ -183,6 +212,36 @@ export default function App() {
       }
     }, 700);
   }, [state, cloudAuth.user?.uid]);
+
+  // Flush pending cloud save when the tab is hidden or closed
+  useEffect(() => {
+    const flushPendingSave = () => {
+      const uid = cloudAuth.user?.uid ?? null;
+      if (!uid || hydratedUidRef.current !== uid || !hasPendingSaveRef.current) return;
+      if (saveTimerRef.current) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      hasPendingSaveRef.current = false;
+      const body = JSON.stringify({ state: stateRef.current });
+      void authFetch('/api/state', {
+        method: 'PUT',
+        body,
+        keepalive: body.length < 60_000,
+      }).catch(() => {
+        // LocalStorage already holds the latest snapshot
+      });
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') flushPendingSave();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', flushPendingSave);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', flushPendingSave);
+    };
+  }, [cloudAuth.user?.uid]);
 
   const handleSelectTab = (tab: TabId) => {
     setActiveTab(tab);

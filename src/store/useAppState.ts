@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { INITIAL_STATE } from '../data/seedData';
 import type {
   AppState,
@@ -19,6 +19,38 @@ import type {
 } from '../utils/planningSpreadsheet';
 
 const STORAGE_KEY = 'serenite_elan_state_v1';
+
+export function isValidBackupState(value: unknown): value is Partial<AppState> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const parsed = value as Partial<AppState>;
+  if (!Array.isArray(parsed.tasks)) return false;
+  const tasksValid = parsed.tasks.every(
+    (t) =>
+      t &&
+      typeof t === 'object' &&
+      typeof t.id === 'string' &&
+      typeof t.title === 'string' &&
+      typeof t.prayer === 'string' &&
+      typeof t.domain === 'string' &&
+      typeof t.durationMin === 'number' &&
+      Number.isFinite(t.durationMin) &&
+      typeof t.done === 'boolean'
+  );
+  if (!tasksValid) return false;
+  if (parsed.programDays !== undefined && !Array.isArray(parsed.programDays)) return false;
+  if (parsed.rewards !== undefined && !Array.isArray(parsed.rewards)) return false;
+  if (parsed.books !== undefined && !Array.isArray(parsed.books)) return false;
+  if (parsed.badges !== undefined && !Array.isArray(parsed.badges)) return false;
+  if (parsed.weeklyHistory !== undefined && !Array.isArray(parsed.weeklyHistory)) return false;
+  if (parsed.monthlyHistory !== undefined && !Array.isArray(parsed.monthlyHistory)) return false;
+  if (
+    parsed.xpPoints !== undefined &&
+    (typeof parsed.xpPoints !== 'number' || !Number.isFinite(parsed.xpPoints) || parsed.xpPoints < 0)
+  ) {
+    return false;
+  }
+  return true;
+}
 
 export function mergeWithDefaults(parsed: Partial<AppState>): AppState {
   const savedTasks = Array.isArray(parsed.tasks) ? parsed.tasks : INITIAL_STATE.tasks;
@@ -69,8 +101,8 @@ function loadState(): AppState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return INITIAL_STATE;
-    const parsed = JSON.parse(raw) as Partial<AppState>;
-    if (!parsed || typeof parsed !== 'object') return INITIAL_STATE;
+    const parsed = JSON.parse(raw) as unknown;
+    if (!isValidBackupState(parsed)) return INITIAL_STATE;
     return mergeWithDefaults(parsed);
   } catch {
     return INITIAL_STATE;
@@ -79,6 +111,11 @@ function loadState(): AppState {
 
 export function useAppState() {
   const [state, setState] = useState<AppState>(loadState);
+  const stateRef = useRef(state);
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   useEffect(() => {
     try {
@@ -98,16 +135,17 @@ export function useAppState() {
   }, [state.darkMode]);
 
   const toggleTaskDone = useCallback((taskId: string) => {
-    let becameDone = false;
+    const currentTask = stateRef.current.tasks.find((t) => t.id === taskId);
+    const expectedBecameDone = currentTask ? !currentTask.done : false;
     setState((prev) => {
-      let toggledTitleKey = '';
-      const nextTasks = prev.tasks.map((t) => {
-        if (t.id !== taskId) return t;
-        becameDone = !t.done;
-        toggledTitleKey = normalizeTextKey(t.title);
-        return { ...t, done: !t.done };
-      });
-      // Two-way sync with matching challenges in the active day of Programme
+      const target = prev.tasks.find((t) => t.id === taskId);
+      if (!target) return prev;
+      const becameDone = !target.done;
+      const toggledTitleKey = normalizeTextKey(target.title);
+      const nextTasks = prev.tasks.map((t) =>
+        t.id === taskId ? { ...t, done: becameDone } : t
+      );
+      // Two-way sync with matching challenges in Programme
       const nextProgramDays = toggledTitleKey
         ? prev.programDays.map((day) => ({
             ...day,
@@ -118,7 +156,7 @@ export function useAppState() {
             ),
           }))
         : prev.programDays;
-      const xpDelta = becameDone ? 10 : -5;
+      const xpDelta = becameDone ? 10 : -10;
       return {
         ...prev,
         tasks: nextTasks,
@@ -126,7 +164,7 @@ export function useAppState() {
         xpPoints: Math.max(0, prev.xpPoints + xpDelta),
       };
     });
-    return becameDone;
+    return expectedBecameDone;
   }, []);
 
   const addTask = useCallback(
@@ -193,19 +231,22 @@ export function useAppState() {
   }, []);
 
   const toggleChallengeDone = useCallback((dayIndex: number, challengeId: string) => {
-    let becameDone = false;
+    const currentDay = stateRef.current.programDays.find((d) => d.dayIndex === dayIndex);
+    const currentChallenge = currentDay?.challenges.find((c) => c.id === challengeId);
+    const expectedBecameDone = currentChallenge ? !currentChallenge.done : false;
     setState((prev) => {
-      let toggledTitleKey = '';
+      const targetDay = prev.programDays.find((d) => d.dayIndex === dayIndex);
+      const targetChallenge = targetDay?.challenges.find((c) => c.id === challengeId);
+      if (!targetChallenge) return prev;
+      const becameDone = !targetChallenge.done;
+      const toggledTitleKey = normalizeTextKey(targetChallenge.title);
       const nextDays = prev.programDays.map((d) => {
         if (d.dayIndex !== dayIndex) return d;
         return {
           ...d,
-          challenges: d.challenges.map((c) => {
-            if (c.id !== challengeId) return c;
-            becameDone = !c.done;
-            toggledTitleKey = normalizeTextKey(c.title);
-            return { ...c, done: !c.done };
-          }),
+          challenges: d.challenges.map((c) =>
+            c.id === challengeId ? { ...c, done: becameDone } : c
+          ),
         };
       });
       // Two-way sync with matching task in Aujourd'hui
@@ -220,14 +261,25 @@ export function useAppState() {
         ...prev,
         tasks: nextTasks,
         programDays: nextDays,
-        xpPoints: Math.max(0, prev.xpPoints + (becameDone ? 10 : -5)),
+        xpPoints: Math.max(0, prev.xpPoints + (becameDone ? 10 : -10)),
       };
     });
-    return becameDone;
+    return expectedBecameDone;
   }, []);
 
   const applyProgramDayToToday = useCallback((dayIndex: number): number => {
-    let addedCount = 0;
+    const currentDay = stateRef.current.programDays.find((d) => d.dayIndex === dayIndex);
+    const currentExistingKeys = new Set(
+      stateRef.current.tasks.map((t) => normalizeTextKey(t.title))
+    );
+    const expectedAddedCount = currentDay
+      ? currentDay.challenges.reduce((count, ch) => {
+          const key = normalizeTextKey(ch.title);
+          if (currentExistingKeys.has(key)) return count;
+          currentExistingKeys.add(key);
+          return count + 1;
+        }, 0)
+      : 0;
     const stamp = Date.now();
     setState((prev) => {
       const day = prev.programDays.find((d) => d.dayIndex === dayIndex);
@@ -259,30 +311,43 @@ export function useAppState() {
         });
       });
 
-      addedCount = newTasks.length;
-      if (addedCount === 0) return prev;
+      if (newTasks.length === 0) return prev;
       return {
         ...prev,
         tasks: [...prev.tasks, ...newTasks],
       };
     });
-    return addedCount;
+    return expectedAddedCount;
   }, []);
 
   const updateChallengeTitle = useCallback(
     (dayIndex: number, challengeId: string, title: string) => {
-      setState((prev) => ({
-        ...prev,
-        programDays: prev.programDays.map((d) => {
-          if (d.dayIndex !== dayIndex) return d;
-          return {
-            ...d,
-            challenges: d.challenges.map((c) =>
-              c.id === challengeId ? { ...c, title: title.trim() || c.title } : c
-            ),
-          };
-        }),
-      }));
+      setState((prev) => {
+        const trimmed = title.trim();
+        if (!trimmed) return prev;
+        const targetDay = prev.programDays.find((d) => d.dayIndex === dayIndex);
+        const targetChallenge = targetDay?.challenges.find((c) => c.id === challengeId);
+        if (!targetChallenge || targetChallenge.title === trimmed) return prev;
+        const oldKey = normalizeTextKey(targetChallenge.title);
+        const nextTasks = oldKey
+          ? prev.tasks.map((t) =>
+              normalizeTextKey(t.title) === oldKey ? { ...t, title: trimmed } : t
+            )
+          : prev.tasks;
+        return {
+          ...prev,
+          tasks: nextTasks,
+          programDays: prev.programDays.map((d) => {
+            if (d.dayIndex !== dayIndex) return d;
+            return {
+              ...d,
+              challenges: d.challenges.map((c) =>
+                c.id === challengeId ? { ...c, title: trimmed } : c
+              ),
+            };
+          }),
+        };
+      });
     },
     []
   );
@@ -297,32 +362,30 @@ export function useAppState() {
   }, []);
 
   const markWisdomRead = useCallback((entryId: string, kind: 'power' | 'friends') => {
-    let awarded = false;
+    const key = kind === 'power' ? 'readWisdomPowerIds' : 'readWisdomFriendsIds';
+    const expectedAwarded = !stateRef.current[key].includes(entryId);
     setState((prev) => {
-      const key = kind === 'power' ? 'readWisdomPowerIds' : 'readWisdomFriendsIds';
       if (prev[key].includes(entryId)) return prev;
-      awarded = true;
       return {
         ...prev,
         [key]: [...prev[key], entryId],
         xpPoints: prev.xpPoints + 10,
       };
     });
-    return awarded;
+    return expectedAwarded;
   }, []);
 
   const markHabitChapterRead = useCallback((chapterId: string) => {
-    let awarded = false;
+    const expectedAwarded = !stateRef.current.readHabitChapterIds.includes(chapterId);
     setState((prev) => {
       if (prev.readHabitChapterIds.includes(chapterId)) return prev;
-      awarded = true;
       return {
         ...prev,
         readHabitChapterIds: [...prev.readHabitChapterIds, chapterId],
         xpPoints: prev.xpPoints + 10,
       };
     });
-    return awarded;
+    return expectedAwarded;
   }, []);
 
   const setLastHabitChapterIndex = useCallback((index: number) => {
@@ -478,29 +541,11 @@ export function useAppState() {
 
   const importBackup = useCallback((rawJson: string): boolean => {
     try {
-      const parsed = JSON.parse(rawJson) as Partial<AppState>;
-      if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.tasks)) {
+      const parsed = JSON.parse(rawJson) as unknown;
+      if (!isValidBackupState(parsed)) {
         return false;
       }
-      setState({
-        ...INITIAL_STATE,
-        ...parsed,
-        prayerOffsets: {
-          ...INITIAL_STATE.prayerOffsets,
-          ...(parsed.prayerOffsets || {}),
-        },
-        domainBaseStats: {
-          ...INITIAL_STATE.domainBaseStats,
-          ...(parsed.domainBaseStats || {}),
-        },
-        readHabitChapterIds: Array.isArray(parsed.readHabitChapterIds)
-          ? parsed.readHabitChapterIds
-          : [],
-        lastHabitChapterIndex:
-          typeof parsed.lastHabitChapterIndex === 'number'
-            ? parsed.lastHabitChapterIndex
-            : 0,
-      });
+      setState(mergeWithDefaults(parsed));
       return true;
     } catch {
       return false;

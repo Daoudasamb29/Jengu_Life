@@ -32,6 +32,7 @@ const SHEET_GUIDE = 'Guide & valeurs';
 
 function stripAccents(value: string): string {
   return value
+    .replace(/^\uFEFF/, '')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
@@ -321,7 +322,7 @@ export async function parsePlanningFile(
 
   try {
     if (ext === 'csv') {
-      const text = await file.text();
+      const text = (await file.text()).replace(/^\uFEFF/, '');
       // Auto-detect ';' (French Excel) vs ',' delimiter
       const firstLine = text.split(/\r?\n/)[0] || '';
       const semiCount = (firstLine.match(/;/g) || []).length;

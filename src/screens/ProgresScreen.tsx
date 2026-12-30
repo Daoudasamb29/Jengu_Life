@@ -129,8 +129,6 @@ export function ProgresScreen({
                     >
                       {completed ? (
                         <Check className="w-4 h-4" strokeWidth={2.6} />
-                      ) : isToday ? (
-                        '·'
                       ) : (
                         '·'
                       )}
