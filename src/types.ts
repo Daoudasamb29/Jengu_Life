@@ -112,6 +112,7 @@ export interface AppState {
   lastHabitChapterIndex: number;
   soundEnabled: boolean;
   vibrationEnabled: boolean;
+  notificationsEnabled: boolean;
   darkMode: boolean;
   sundayNote: string;
   rewards: RewardItem[];

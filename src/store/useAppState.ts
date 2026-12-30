@@ -403,6 +403,10 @@ export function useAppState() {
     setState((prev) => ({ ...prev, vibrationEnabled: !prev.vibrationEnabled }));
   }, []);
 
+  const setNotificationsEnabled = useCallback((enabled: boolean) => {
+    setState((prev) => ({ ...prev, notificationsEnabled: enabled }));
+  }, []);
+
   const toggleDarkMode = useCallback(() => {
     setState((prev) => ({ ...prev, darkMode: !prev.darkMode }));
   }, []);
@@ -574,6 +578,7 @@ export function useAppState() {
     setLastHabitChapterIndex,
     toggleSound,
     toggleVibration,
+    setNotificationsEnabled,
     toggleDarkMode,
     updatePrayerSettings,
     updateSundayNote,

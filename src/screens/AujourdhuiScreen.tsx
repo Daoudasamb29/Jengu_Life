@@ -1,6 +1,7 @@
 import {
   AlarmClock,
   Bell,
+  BellOff,
   CheckCircle2,
   ChevronsRight,
   Circle,
@@ -22,6 +23,7 @@ import type {
   PrayerName,
 } from '../types';
 import { getCityPrayerTimes, mapDomainToFocusMode } from '../utils/helpers';
+import type { AppNotificationPermission } from '../utils/notifications';
 
 interface AujourdhuiScreenProps {
   userName: string;
@@ -30,6 +32,10 @@ interface AujourdhuiScreenProps {
   currentPrayer: PrayerName;
   streakDays: number;
   tasks: DailyTask[];
+  notificationsEnabled: boolean;
+  notificationPermission: AppNotificationPermission;
+  onToggleNotifications: () => void;
+  onTestNotification: () => void;
   onToggleTask: (taskId: string) => boolean;
   onAddTask: (payload: {
     title: string;
@@ -56,6 +62,10 @@ export function AujourdhuiScreen({
   currentPrayer,
   streakDays,
   tasks,
+  notificationsEnabled,
+  notificationPermission,
+  onToggleNotifications,
+  onTestNotification,
   onToggleTask,
   onAddTask,
   onDeleteTask,
@@ -207,7 +217,13 @@ export function AujourdhuiScreen({
           >
             <Bell className="w-5 h-5 text-primary" />
             {activeAlarms.length > 0 && (
-              <span className="sr-only">{activeAlarms.length} alarme(s) active(s)</span>
+              <>
+                <span
+                  aria-hidden="true"
+                  className="absolute top-2 right-2 w-2.5 h-2.5 rounded-full bg-secondary ring-2 ring-surface-lowest"
+                />
+                <span className="sr-only">{activeAlarms.length} alarme(s) active(s)</span>
+              </>
             )}
           </button>
         </div>
@@ -681,6 +697,68 @@ export function AujourdhuiScreen({
         title="Alarmes et rappels"
       >
         <div className="flex flex-col gap-3">
+          {/* Activation des notifications locales */}
+          <div className="rounded-[16px] bg-surface-low border border-outline-soft/40 p-3.5 flex flex-col gap-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                {notificationsEnabled && notificationPermission === 'granted' ? (
+                  <Bell className="w-4 h-4 text-primary shrink-0" />
+                ) : (
+                  <BellOff className="w-4 h-4 text-ink-muted shrink-0" />
+                )}
+                <div className="flex flex-col min-w-0">
+                  <span className="text-[13px] font-semibold text-ink">
+                    Notifications navigateur
+                  </span>
+                  <span className="text-[12px] text-ink-muted">
+                    {notificationPermission === 'unsupported'
+                      ? 'Non prises en charge par ce navigateur'
+                      : notificationPermission === 'denied'
+                      ? 'Bloquées dans les réglages du navigateur'
+                      : notificationsEnabled && notificationPermission === 'granted'
+                      ? 'Actives pour les alarmes programmées'
+                      : 'Désactivées'}
+                  </span>
+                </div>
+              </div>
+
+              {notificationPermission !== 'unsupported' &&
+                notificationPermission !== 'denied' && (
+                  <button
+                    type="button"
+                    onClick={onToggleNotifications}
+                    role="switch"
+                    aria-checked={
+                      notificationsEnabled && notificationPermission === 'granted'
+                    }
+                    aria-label="Activer les notifications d’alarmes"
+                    className={`w-11 h-6 rounded-full p-0.5 flex items-center transition-colors shrink-0 cursor-pointer ${
+                      notificationsEnabled && notificationPermission === 'granted'
+                        ? 'bg-primary justify-end'
+                        : 'bg-surface-highest justify-start'
+                    }`}
+                  >
+                    <span className="w-5 h-5 rounded-full bg-surface-lowest shadow-sm" />
+                  </button>
+                )}
+            </div>
+
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-[11px] text-ink-muted leading-snug">
+                Fonctionne quand l’application est ouverte ou active en arrière-plan.
+              </span>
+              {notificationPermission === 'granted' && (
+                <button
+                  type="button"
+                  onClick={onTestNotification}
+                  className="px-3 py-1 rounded-full bg-surface-lowest border border-outline-soft/60 text-primary text-[12px] font-semibold hover:bg-surface-container transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  Tester
+                </button>
+              )}
+            </div>
+          </div>
+
           {tasks.filter((t) => t.alarmTime && !t.done).length === 0 ? (
             <p className="text-[14px] text-ink-muted py-4 text-center">
               Aucune alarme programmée sur tes tâches en cours.

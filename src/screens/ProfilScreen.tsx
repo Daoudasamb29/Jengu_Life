@@ -1,5 +1,6 @@
 import {
   Award,
+  Bell,
   BookOpen,
   Camera,
   CheckCircle2,
@@ -30,6 +31,7 @@ import { GoogleAccountCard } from '../components/GoogleAccountCard';
 import { ModalSheet } from '../components/Overlays';
 import type { BadgeItem, BookItem, RewardItem } from '../types';
 import { formatHours, getLevelFromXp } from '../utils/helpers';
+import type { AppNotificationPermission } from '../utils/notifications';
 
 const AVATAR_URL = '/src/assets/images/avatar_amadou_1798638851123.jpg';
 
@@ -79,6 +81,8 @@ interface ProfilScreenProps {
   totalFocusMinutes: number;
   selectedCity: string;
   darkMode: boolean;
+  notificationsEnabled: boolean;
+  notificationPermission: AppNotificationPermission;
   rewards: RewardItem[];
   books: BookItem[];
   badges: BadgeItem[];
@@ -97,6 +101,7 @@ interface ProfilScreenProps {
   accountError: string | null;
   onSignInGoogle: () => void;
   onSignOutGoogle: () => void;
+  onToggleNotifications: () => void;
   onToggleDarkMode: () => void;
   onExportBackup: () => void;
   onImportBackup: (rawJson: string) => boolean;
@@ -136,6 +141,8 @@ export function ProfilScreen({
   totalFocusMinutes,
   selectedCity,
   darkMode,
+  notificationsEnabled,
+  notificationPermission,
   rewards,
   books,
   badges,
@@ -154,6 +161,7 @@ export function ProfilScreen({
   accountError,
   onSignInGoogle,
   onSignOutGoogle,
+  onToggleNotifications,
   onToggleDarkMode,
   onExportBackup,
   onImportBackup,
@@ -631,6 +639,43 @@ export function ProfilScreen({
                 </div>
                 <ChevronRight className="w-5 h-5 text-ink-muted shrink-0" />
               </button>
+
+              <div className="flex items-center justify-between py-3 gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <Bell className="w-5 h-5 text-primary shrink-0" />
+                  <div className="flex flex-col min-w-0">
+                    <span className="text-[14px] font-medium text-ink">
+                      Notifications d&apos;alarmes
+                    </span>
+                    <span className="text-[12px] text-ink-muted truncate">
+                      {notificationPermission === 'unsupported'
+                        ? 'Non supportées par ce navigateur'
+                        : notificationPermission === 'denied'
+                        ? 'Bloquées dans les réglages du navigateur'
+                        : notificationsEnabled && notificationPermission === 'granted'
+                        ? 'Actives quand l’application est ouverte'
+                        : 'Recevoir un rappel à l’heure de vos tâches'}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={onToggleNotifications}
+                  disabled={notificationPermission === 'unsupported'}
+                  role="switch"
+                  aria-checked={
+                    notificationsEnabled && notificationPermission === 'granted'
+                  }
+                  aria-label="Activer les notifications d’alarmes"
+                  className={`w-12 h-7 rounded-full p-1 flex items-center transition-colors shrink-0 disabled:opacity-50 cursor-pointer ${
+                    notificationsEnabled && notificationPermission === 'granted'
+                      ? 'bg-primary justify-end'
+                      : 'bg-surface-highest justify-start'
+                  }`}
+                >
+                  <span className="w-5 h-5 rounded-full bg-surface-lowest shadow-sm transition-transform" />
+                </button>
+              </div>
 
               <div className="flex items-center justify-between py-3">
                 <div className="flex items-center gap-3">

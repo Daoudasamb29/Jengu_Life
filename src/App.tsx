@@ -7,6 +7,7 @@ import { Toast } from './components/Overlays';
 import { PrayerSettingsModal } from './components/PrayerSettingsModal';
 import { useCloudAuth } from './hooks/useCloudAuth';
 import { usePWAInstall } from './hooks/usePWAInstall';
+import { useTaskAlarms } from './hooks/useTaskAlarms';
 import { authFetch } from './lib/firebase';
 import { AujourdhuiScreen } from './screens/AujourdhuiScreen';
 import { FocusScreen } from './screens/FocusScreen';
@@ -15,6 +16,12 @@ import { ProgrammeScreen } from './screens/ProgrammeScreen';
 import { ProgresScreen } from './screens/ProgresScreen';
 import { useAppState } from './store/useAppState';
 import type { DomainName, FocusLaunchPreset, PrayerName, TabId } from './types';
+import {
+  getNotificationPermission,
+  requestNotificationPermission,
+  showLocalNotification,
+  type AppNotificationPermission,
+} from './utils/notifications';
 
 export default function App() {
   const {
@@ -35,6 +42,7 @@ export default function App() {
     setLastHabitChapterIndex,
     toggleSound,
     toggleVibration,
+    setNotificationsEnabled,
     toggleDarkMode,
     updatePrayerSettings,
     updateSundayNote,
@@ -66,6 +74,8 @@ export default function App() {
   const pwaInstall = usePWAInstall();
   const cloudAuth = useCloudAuth();
   const [cloudError, setCloudError] = useState<string | null>(null);
+  const [notificationPermission, setNotificationPermission] =
+    useState<AppNotificationPermission>(() => getNotificationPermission());
   const hydratedUidRef = useRef<string | null>(null);
   const skipNextPushRef = useRef(false);
   const dirtyDuringHydrationRef = useRef(false);
@@ -87,6 +97,76 @@ export default function App() {
       setToastMessage(null);
     }, 2500);
   }, []);
+
+  useEffect(() => {
+    const syncPermission = () => {
+      setNotificationPermission(getNotificationPermission());
+    };
+    window.addEventListener('focus', syncPermission);
+    return () => window.removeEventListener('focus', syncPermission);
+  }, []);
+
+  useTaskAlarms({
+    tasks: state.tasks,
+    notificationsEnabled:
+      state.notificationsEnabled && notificationPermission === 'granted',
+    soundEnabled: state.soundEnabled,
+    vibrationEnabled: state.vibrationEnabled,
+    onAlarmTriggered: useCallback(
+      (task) => {
+        showToast(`Rappel (${task.alarmTime}) · ${task.title}`);
+      },
+      [showToast]
+    ),
+  });
+
+  const handleToggleNotifications = useCallback(async () => {
+    const currentPermission = getNotificationPermission();
+    setNotificationPermission(currentPermission);
+
+    if (currentPermission === 'unsupported') {
+      showToast('Notifications non prises en charge par ce navigateur');
+      return;
+    }
+
+    if (state.notificationsEnabled && currentPermission === 'granted') {
+      setNotificationsEnabled(false);
+      showToast('Notifications d’alarmes désactivées');
+      return;
+    }
+
+    if (currentPermission === 'denied') {
+      setNotificationsEnabled(false);
+      showToast('Notifications bloquées dans les réglages du navigateur');
+      return;
+    }
+
+    const permission =
+      currentPermission === 'granted'
+        ? 'granted'
+        : await requestNotificationPermission();
+    setNotificationPermission(permission);
+
+    if (permission === 'granted') {
+      setNotificationsEnabled(true);
+      showToast('Notifications d’alarmes activées');
+    } else if (permission === 'denied') {
+      setNotificationsEnabled(false);
+      showToast('Autorisation refusée dans le navigateur');
+    }
+  }, [state.notificationsEnabled, setNotificationsEnabled, showToast]);
+
+  const handleTestNotification = useCallback(async () => {
+    const sent = await showLocalNotification('Sérénité & Élan', {
+      body: 'Les notifications d’alarmes sont bien actives.',
+      tag: 'serenite-test-notification',
+    });
+    showToast(
+      sent
+        ? 'Notification de test envoyée'
+        : 'Impossible d’envoyer la notification de test'
+    );
+  }, [showToast]);
 
   useEffect(() => {
     return () => {
@@ -389,6 +469,10 @@ export default function App() {
             currentPrayer={state.currentPrayer}
             streakDays={state.streakDays}
             tasks={state.tasks}
+            notificationsEnabled={state.notificationsEnabled}
+            notificationPermission={notificationPermission}
+            onToggleNotifications={handleToggleNotifications}
+            onTestNotification={handleTestNotification}
             onToggleTask={toggleTaskDone}
             onAddTask={addTask}
             onDeleteTask={deleteTask}
@@ -463,6 +547,8 @@ export default function App() {
             totalFocusMinutes={state.totalFocusMinutes}
             selectedCity={state.selectedCity}
             darkMode={state.darkMode}
+            notificationsEnabled={state.notificationsEnabled}
+            notificationPermission={notificationPermission}
             rewards={state.rewards}
             books={state.books}
             badges={state.badges}
@@ -493,6 +579,7 @@ export default function App() {
               await cloudAuth.signOut();
               showToast('Vous êtes déconnecté');
             }}
+            onToggleNotifications={handleToggleNotifications}
             onToggleDarkMode={() => {
               toggleDarkMode();
               showToast(!state.darkMode ? 'Mode sombre activé' : 'Mode clair actif');

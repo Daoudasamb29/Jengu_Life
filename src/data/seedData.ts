@@ -416,6 +416,7 @@ export const INITIAL_STATE: AppState = {
   lastHabitChapterIndex: 0,
   soundEnabled: true,
   vibrationEnabled: true,
+  notificationsEnabled: false,
   darkMode: false,
   sundayNote: 'Les créneaux après Dhuhr fonctionnent le mieux pour la lecture.',
   rewards: [
