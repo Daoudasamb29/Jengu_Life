@@ -60,8 +60,12 @@ function isValidAppStatePayload(value: unknown): value is AppState {
   if (
     candidate.avatarDataUrl !== undefined &&
     (typeof candidate.avatarDataUrl !== 'string' ||
-      candidate.avatarDataUrl.length > 512_000 ||
-      !candidate.avatarDataUrl.startsWith('data:image/'))
+      !(
+        (candidate.avatarDataUrl.startsWith('data:image/') &&
+          candidate.avatarDataUrl.length <= 512_000) ||
+        (candidate.avatarDataUrl.startsWith('https://') &&
+          candidate.avatarDataUrl.length <= 2048)
+      ))
   ) {
     return false;
   }

@@ -9,6 +9,7 @@ import { useCloudAuth } from './hooks/useCloudAuth';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { useTaskAlarms } from './hooks/useTaskAlarms';
 import { loadCloudState, saveCloudState } from './lib/cloudStore';
+import { INITIAL_STATE } from './data/seedData';
 import { AujourdhuiScreen } from './screens/AujourdhuiScreen';
 import { FocusScreen } from './screens/FocusScreen';
 import { ProfilScreen } from './screens/ProfilScreen';
@@ -200,13 +201,41 @@ export default function App() {
         const remoteState = await loadCloudState(uid);
         if (cancelled) return;
 
+        const googleDisplayName = cloudAuth.user?.displayName?.trim() || '';
+        const shouldSyncGoogleName = (name?: string) =>
+          Boolean(googleDisplayName) && (!name || name === INITIAL_STATE.fullName);
+
         if (remoteState && !dirtyDuringHydrationRef.current) {
-          skipNextPushRef.current = true;
-          applyRemoteState(remoteState);
+          if (shouldSyncGoogleName(remoteState.fullName)) {
+            const firstWord =
+              googleDisplayName.split(/\s+/)[0] || googleDisplayName;
+            const mergedRemote = {
+              ...remoteState,
+              fullName: googleDisplayName,
+              userName: firstWord,
+            };
+            skipNextPushRef.current = false;
+            applyRemoteState(mergedRemote);
+          } else {
+            skipNextPushRef.current = true;
+            applyRemoteState(remoteState);
+          }
           showToast('Données synchronisées depuis votre compte');
         } else {
           // Very first login (or local changes happened during fetch): save current local state
-          await saveCloudState(uid, stateRef.current);
+          const baseState = stateRef.current;
+          const nextState = shouldSyncGoogleName(baseState.fullName)
+            ? {
+                ...baseState,
+                fullName: googleDisplayName,
+                userName: googleDisplayName.split(/\s+/)[0] || googleDisplayName,
+              }
+            : baseState;
+          if (nextState !== baseState) {
+            skipNextPushRef.current = true;
+            applyRemoteState(nextState);
+          }
+          await saveCloudState(uid, nextState);
           showToast(
             dirtyDuringHydrationRef.current
               ? 'Vos modifications locales ont été synchronisées'
@@ -228,7 +257,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [cloudAuth.user?.uid, applyRemoteState, showToast]);
+  }, [cloudAuth.user?.uid, cloudAuth.user?.displayName, applyRemoteState, showToast]);
 
   // Save state changes to cloud storage (Firestore or PostgreSQL API, debounced)
   useEffect(() => {

@@ -192,9 +192,10 @@ export function ProfilScreen({
 
   useEffect(() => {
     setAvatarError(false);
-  }, [avatarDataUrl]);
+  }, [avatarDataUrl, authUser?.photoURL]);
 
-  const activeAvatarSrc = avatarDataUrl || AVATAR_URL;
+  const fallbackAvatarSrc = authUser?.photoURL || AVATAR_URL;
+  const activeAvatarSrc = avatarDataUrl || fallbackAvatarSrc;
   const initials = getInitials(fullName);
 
   const openEditProfile = () => {
@@ -849,10 +850,11 @@ export function ProfilScreen({
                     draftAvatar === undefined
                       ? activeAvatarSrc
                       : draftAvatar === null
-                      ? AVATAR_URL
+                      ? fallbackAvatarSrc
                       : draftAvatar
                   }
                   alt="Aperçu de la photo de profil"
+                  referrerPolicy="no-referrer"
                   onError={() => setDraftAvatarError(true)}
                   className="w-full h-full object-cover"
                 />
@@ -893,7 +895,24 @@ export function ProfilScreen({
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-surface-low hover:bg-surface-container text-ink-muted hover:text-ink text-[13px] font-semibold transition-colors cursor-pointer"
                 >
                   <Trash2 className="w-4 h-4" />
-                  <span>Par défaut</span>
+                  <span>{authUser?.photoURL ? 'Photo Google' : 'Par défaut'}</span>
+                </button>
+              )}
+
+              {(authUser?.displayName || authUser?.photoURL) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (authUser?.displayName) {
+                      setDraftName(authUser.displayName);
+                    }
+                    setDraftAvatar(null);
+                    setDraftAvatarError(false);
+                    onToast('Profil Google repris — cliquez sur Enregistrer');
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-secondary-container text-on-secondary-container text-[13px] font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+                >
+                  <span>Reprendre Google</span>
                 </button>
               )}
             </div>
