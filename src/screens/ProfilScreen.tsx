@@ -24,7 +24,9 @@ import {
   BadgeCheck,
 } from 'lucide-react';
 import type { ChangeEvent } from 'react';
+import type { User } from 'firebase/auth';
 import { useEffect, useRef, useState } from 'react';
+import { GoogleAccountCard } from '../components/GoogleAccountCard';
 import { ModalSheet } from '../components/Overlays';
 import type { BadgeItem, BookItem, RewardItem } from '../types';
 import { formatHours, getLevelFromXp } from '../utils/helpers';
@@ -89,6 +91,12 @@ interface ProfilScreenProps {
   onOpenImportModal: () => void;
   onOpenInstallModal: () => void;
   isAppInstalled: boolean;
+  authUser: User | null;
+  authReady: boolean;
+  signingIn: boolean;
+  accountError: string | null;
+  onSignInGoogle: () => void;
+  onSignOutGoogle: () => void;
   onToggleDarkMode: () => void;
   onExportBackup: () => void;
   onImportBackup: (rawJson: string) => boolean;
@@ -140,6 +148,12 @@ export function ProfilScreen({
   onOpenImportModal,
   onOpenInstallModal,
   isAppInstalled,
+  authUser,
+  authReady,
+  signingIn,
+  accountError,
+  onSignInGoogle,
+  onSignOutGoogle,
   onToggleDarkMode,
   onExportBackup,
   onImportBackup,
@@ -390,8 +404,17 @@ export function ProfilScreen({
           </section>
         </div>
 
-        {/* Colonne droite : Récompenses, Livres lus, Réglages */}
+        {/* Colonne droite : Compte Google, Récompenses, Livres lus, Réglages */}
         <div className="lg:col-span-7 flex flex-col gap-6">
+          <GoogleAccountCard
+            user={authUser}
+            authReady={authReady}
+            signingIn={signingIn}
+            error={accountError}
+            onSignIn={onSignInGoogle}
+            onSignOut={onSignOutGoogle}
+          />
+
           {/* Récompenses */}
           <section
             aria-label="Mes récompenses"

@@ -20,56 +20,58 @@ import type {
 
 const STORAGE_KEY = 'serenite_elan_state_v1';
 
+export function mergeWithDefaults(parsed: Partial<AppState>): AppState {
+  const savedTasks = Array.isArray(parsed.tasks) ? parsed.tasks : INITIAL_STATE.tasks;
+  const existingKeys = new Set(
+    savedTasks.map((t) => `${t.prayer}|${normalizeTextKey(t.title)}`)
+  );
+  const enrichedTasks = savedTasks.map((task) => {
+    const seedMatch = INITIAL_STATE.tasks.find((s) => s.id === task.id);
+    if (seedMatch && !task.alarmTime && seedMatch.alarmTime) {
+      return {
+        ...task,
+        alarmTime: seedMatch.alarmTime,
+        alarmEnabled: seedMatch.alarmEnabled,
+      };
+    }
+    return task;
+  });
+  INITIAL_STATE.tasks.forEach((seedTask) => {
+    const key = `${seedTask.prayer}|${normalizeTextKey(seedTask.title)}`;
+    if (!existingKeys.has(key) && !savedTasks.some((t) => t.id === seedTask.id)) {
+      enrichedTasks.push(seedTask);
+    }
+  });
+
+  return {
+    ...INITIAL_STATE,
+    ...parsed,
+    tasks: enrichedTasks,
+    prayerOffsets: {
+      ...INITIAL_STATE.prayerOffsets,
+      ...(parsed.prayerOffsets || {}),
+    },
+    domainBaseStats: {
+      ...INITIAL_STATE.domainBaseStats,
+      ...(parsed.domainBaseStats || {}),
+    },
+    readHabitChapterIds: Array.isArray(parsed.readHabitChapterIds)
+      ? parsed.readHabitChapterIds
+      : [],
+    lastHabitChapterIndex:
+      typeof parsed.lastHabitChapterIndex === 'number'
+        ? parsed.lastHabitChapterIndex
+        : 0,
+  };
+}
+
 function loadState(): AppState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return INITIAL_STATE;
     const parsed = JSON.parse(raw) as Partial<AppState>;
     if (!parsed || typeof parsed !== 'object') return INITIAL_STATE;
-
-    // Ensure the complete merged CSV schedule (including Isha goal & alarms) is present
-    const savedTasks = Array.isArray(parsed.tasks) ? parsed.tasks : INITIAL_STATE.tasks;
-    const existingKeys = new Set(
-      savedTasks.map((t) => `${t.prayer}|${normalizeTextKey(t.title)}`)
-    );
-    const enrichedTasks = savedTasks.map((task) => {
-      const seedMatch = INITIAL_STATE.tasks.find((s) => s.id === task.id);
-      if (seedMatch && !task.alarmTime && seedMatch.alarmTime) {
-        return {
-          ...task,
-          alarmTime: seedMatch.alarmTime,
-          alarmEnabled: seedMatch.alarmEnabled,
-        };
-      }
-      return task;
-    });
-    INITIAL_STATE.tasks.forEach((seedTask) => {
-      const key = `${seedTask.prayer}|${normalizeTextKey(seedTask.title)}`;
-      if (!existingKeys.has(key) && !savedTasks.some((t) => t.id === seedTask.id)) {
-        enrichedTasks.push(seedTask);
-      }
-    });
-
-    return {
-      ...INITIAL_STATE,
-      ...parsed,
-      tasks: enrichedTasks,
-      prayerOffsets: {
-        ...INITIAL_STATE.prayerOffsets,
-        ...(parsed.prayerOffsets || {}),
-      },
-      domainBaseStats: {
-        ...INITIAL_STATE.domainBaseStats,
-        ...(parsed.domainBaseStats || {}),
-      },
-      readHabitChapterIds: Array.isArray(parsed.readHabitChapterIds)
-        ? parsed.readHabitChapterIds
-        : [],
-      lastHabitChapterIndex:
-        typeof parsed.lastHabitChapterIndex === 'number'
-          ? parsed.lastHabitChapterIndex
-          : 0,
-    };
+    return mergeWithDefaults(parsed);
   } catch {
     return INITIAL_STATE;
   }
@@ -505,8 +507,13 @@ export function useAppState() {
     }
   }, []);
 
+  const applyRemoteState = useCallback((remote: Partial<AppState>) => {
+    setState(mergeWithDefaults(remote));
+  }, []);
+
   return {
     state,
+    applyRemoteState,
     toggleTaskDone,
     addTask,
     deleteTask,

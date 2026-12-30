@@ -5,7 +5,9 @@ import { InstallAppModal } from './components/InstallAppModal';
 import { BottomNav, DesktopSidebar } from './components/Navigation';
 import { Toast } from './components/Overlays';
 import { PrayerSettingsModal } from './components/PrayerSettingsModal';
+import { useCloudAuth } from './hooks/useCloudAuth';
 import { usePWAInstall } from './hooks/usePWAInstall';
+import { authFetch } from './lib/firebase';
 import { AujourdhuiScreen } from './screens/AujourdhuiScreen';
 import { FocusScreen } from './screens/FocusScreen';
 import { ProfilScreen } from './screens/ProfilScreen';
@@ -17,6 +19,7 @@ import type { DomainName, FocusLaunchPreset, PrayerName, TabId } from './types';
 export default function App() {
   const {
     state,
+    applyRemoteState,
     toggleTaskDone,
     addTask,
     deleteTask,
@@ -61,6 +64,16 @@ export default function App() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<number | null>(null);
   const pwaInstall = usePWAInstall();
+  const cloudAuth = useCloudAuth();
+  const [cloudError, setCloudError] = useState<string | null>(null);
+  const hydratedUidRef = useRef<string | null>(null);
+  const skipNextPushRef = useRef(false);
+  const stateRef = useRef(state);
+  const saveTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    stateRef.current = state;
+  }, [state]);
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -75,8 +88,101 @@ export default function App() {
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
     };
   }, []);
+
+  // Load cloud state on Google sign-in (or upload local state on very first sign-in)
+  useEffect(() => {
+    const uid = cloudAuth.user?.uid ?? null;
+    if (!uid) {
+      hydratedUidRef.current = null;
+      setCloudError(null);
+      if (saveTimerRef.current) {
+        window.clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = null;
+      }
+      return;
+    }
+
+    if (hydratedUidRef.current === uid) return;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        setCloudError(null);
+        const res = await authFetch('/api/state');
+        if (!res.ok) {
+          throw new Error('Impossible de récupérer vos données.');
+        }
+        const data = (await res.json()) as {
+          state: Partial<typeof stateRef.current> | null;
+        };
+        if (cancelled) return;
+
+        if (data.state && typeof data.state === 'object') {
+          skipNextPushRef.current = true;
+          applyRemoteState(data.state);
+          showToast('Données synchronisées depuis votre compte');
+        } else {
+          // Very first login: preserve all existing local data in PostgreSQL
+          const pushRes = await authFetch('/api/state', {
+            method: 'PUT',
+            body: JSON.stringify({ state: stateRef.current }),
+          });
+          if (!pushRes.ok) {
+            throw new Error('Impossible d’enregistrer vos données initiales.');
+          }
+          showToast('Vos données locales ont été sauvegardées');
+        }
+        hydratedUidRef.current = uid;
+      } catch (err) {
+        if (!cancelled) {
+          console.error('Cloud hydration failed:', err);
+          setCloudError(
+            'Impossible de charger votre sauvegarde en ligne pour le moment.'
+          );
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [cloudAuth.user?.uid, applyRemoteState, showToast]);
+
+  // Save state changes to PostgreSQL (debounced) when signed in & hydrated
+  useEffect(() => {
+    const uid = cloudAuth.user?.uid ?? null;
+    if (!uid || hydratedUidRef.current !== uid) return;
+
+    if (skipNextPushRef.current) {
+      skipNextPushRef.current = false;
+      return;
+    }
+
+    if (saveTimerRef.current) {
+      window.clearTimeout(saveTimerRef.current);
+    }
+
+    saveTimerRef.current = window.setTimeout(async () => {
+      try {
+        const res = await authFetch('/api/state', {
+          method: 'PUT',
+          body: JSON.stringify({ state }),
+        });
+        if (!res.ok) {
+          throw new Error('Sauvegarde refusée.');
+        }
+        setCloudError(null);
+      } catch (err) {
+        console.error('Cloud save failed:', err);
+        setCloudError(
+          'Impossible d’enregistrer vos derniers changements en ligne.'
+        );
+      }
+    }, 700);
+  }, [state, cloudAuth.user?.uid]);
 
   const handleSelectTab = (tab: TabId) => {
     setActiveTab(tab);
@@ -313,6 +419,21 @@ export default function App() {
             onOpenImportModal={() => setImportModalOpen(true)}
             onOpenInstallModal={() => setInstallModalOpen(true)}
             isAppInstalled={pwaInstall.isInstalled}
+            authUser={cloudAuth.user}
+            authReady={cloudAuth.authReady}
+            signingIn={cloudAuth.signingIn}
+            accountError={cloudAuth.authError || cloudError}
+            onSignInGoogle={async () => {
+              cloudAuth.clearError();
+              const signedInUser = await cloudAuth.signIn();
+              if (signedInUser) {
+                showToast('Compte Google connecté');
+              }
+            }}
+            onSignOutGoogle={async () => {
+              await cloudAuth.signOut();
+              showToast('Vous êtes déconnecté');
+            }}
             onToggleDarkMode={() => {
               toggleDarkMode();
               showToast(!state.darkMode ? 'Mode sombre activé' : 'Mode clair actif');
