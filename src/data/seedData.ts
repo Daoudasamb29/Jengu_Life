@@ -231,9 +231,23 @@ export const INITIAL_STATE: AppState = {
   streakDays: 14,
   bestStreak: 21,
   totalFocusMinutes: 38 * 60,
+  focusMinutesByMode: {
+    travail: 20 * 60,
+    sport: 6 * 60,
+    respiration: 2 * 60,
+    lecture: 10 * 60,
+  },
+  focusSessions: [],
   selectedCity: 'Dakar',
   prayerOffsets: { Fajr: 0, Dhuhr: 0, Asr: 0, Maghrib: 0, Isha: 0 },
   currentPrayer: 'Dhuhr',
+  prayersDone: {
+    Fajr: false,
+    Dhuhr: false,
+    Asr: false,
+    Maghrib: false,
+    Isha: false,
+  },
   tasks: [
     {
       id: 't1',

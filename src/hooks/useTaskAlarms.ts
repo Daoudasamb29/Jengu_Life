@@ -35,6 +35,14 @@ function saveFiredAlarms(keys: Set<string>): void {
   }
 }
 
+export function clearFiredAlarms(): void {
+  try {
+    window.localStorage.removeItem(FIRED_ALARMS_KEY);
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 interface UseTaskAlarmsOptions {
   tasks: DailyTask[];
   notificationsEnabled: boolean;

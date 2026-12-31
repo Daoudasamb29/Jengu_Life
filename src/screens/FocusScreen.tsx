@@ -8,6 +8,7 @@ import {
   Pause,
   Play,
   RotateCcw,
+  Save,
   Sparkles,
   Timer,
   Vibrate,
@@ -17,7 +18,14 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { HabitGuideCard } from '../components/HabitGuideCard';
-import { FOCUS_MODES, WISDOM_DAYS } from '../data/seedData';
+import {
+  FRIENDS_PRINCIPLES,
+  FRIENDS_PRINCIPLES_NOTE,
+  POWER_LAWS,
+  POWER_LAWS_NOTE,
+  getLocalDayNumber,
+} from '../data/powerLaws';
+import { FOCUS_MODES } from '../data/seedData';
 import type {
   DailyTask,
   DomainName,
@@ -38,7 +46,7 @@ interface FocusScreenProps {
   tasks: DailyTask[];
   launchPreset: FocusLaunchPreset | null;
   onClearLaunchPreset: () => void;
-  onCompleteSession: (minutes: number) => void;
+  onCompleteSession: (minutes: number, mode: FocusModeId, note?: string) => void;
   onToggleSound: () => void;
   onToggleVibration: () => void;
   onMarkWisdomRead: (entryId: string, kind: 'power' | 'friends') => boolean;
@@ -88,11 +96,29 @@ export function FocusScreen({
   const [statusText, setStatusText] = useState<'Prêt' | 'En cours' | 'En pause' | 'Terminé'>(
     'Prêt'
   );
-  const [wisdomIdx, setWisdomIdx] = useState(0);
+  const [todayDayNumber, setTodayDayNumber] = useState<number>(() => getLocalDayNumber());
+  const [dayOffset, setDayOffset] = useState(0);
   const [wisdomTab, setWisdomTab] = useState<'quotidien' | 'habitudes'>('quotidien');
 
   const completionHandledRef = useRef(false);
   const endTimeRef = useRef<number | null>(null);
+
+  // Auto-advance to the next law when local midnight passes
+  useEffect(() => {
+    const syncDay = () => {
+      const current = getLocalDayNumber();
+      setTodayDayNumber((prev) => (prev === current ? prev : current));
+    };
+    const intervalId = window.setInterval(syncDay, 60_000);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncDay();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, []);
 
   // Sync preset if launched from Aujourd'hui
   useEffect(() => {
@@ -139,13 +165,25 @@ export function FocusScreen({
             navigator.vibrate?.([200, 100, 200]);
           }
           const creditedMin = Math.max(1, Math.round(totalSeconds / 60));
-          onCompleteSession(creditedMin);
-          onToast(`Session terminée · +${creditedMin} min enregistrées`);
+          const note = customCue?.replace(/^Objectif\s*:\s*/i, '').trim() || undefined;
+          onCompleteSession(creditedMin, mode, note);
+          onToast(
+            `Session ${FOCUS_MODES[mode].label} terminée · +${creditedMin} min enregistrées`
+          );
         }
       }
     }, 250);
     return () => window.clearInterval(id);
-  }, [running, soundEnabled, vibrationEnabled, totalSeconds, onCompleteSession, onToast]);
+  }, [
+    running,
+    soundEnabled,
+    vibrationEnabled,
+    totalSeconds,
+    mode,
+    customCue,
+    onCompleteSession,
+    onToast,
+  ]);
 
   const activeModeConfig = FOCUS_MODES[mode];
   const activePreset = activeModeConfig.presets[presetIdx] || activeModeConfig.presets[0];
@@ -205,9 +243,22 @@ export function FocusScreen({
   const progress = totalSeconds > 0 ? (totalSeconds - remainingSeconds) / totalSeconds : 0;
   const ringOffset = TIMER_CIRCUMFERENCE * progress;
 
-  const currentWisdom = WISDOM_DAYS[wisdomIdx];
-  const powerRead = readWisdomPowerIds.includes(currentWisdom.id);
-  const friendsRead = readWisdomFriendsIds.includes(currentWisdom.id);
+  const activeDayNumber = todayDayNumber + dayOffset;
+  const lawIdx =
+    ((activeDayNumber % POWER_LAWS.length) + POWER_LAWS.length) % POWER_LAWS.length;
+  const friendsIdx =
+    ((activeDayNumber % FRIENDS_PRINCIPLES.length) + FRIENDS_PRINCIPLES.length) %
+    FRIENDS_PRINCIPLES.length;
+  const currentLaw = POWER_LAWS[lawIdx];
+  const currentFriend = FRIENDS_PRINCIPLES[friendsIdx];
+  const readLawsCount = POWER_LAWS.filter((l) =>
+    readWisdomPowerIds.includes(l.id)
+  ).length;
+  const readFriendsCount = FRIENDS_PRINCIPLES.filter((f) =>
+    readWisdomFriendsIds.includes(f.id)
+  ).length;
+  const powerRead = readWisdomPowerIds.includes(currentLaw.id);
+  const friendsRead = readWisdomFriendsIds.includes(currentFriend.id);
 
   const elapsedSeconds = Math.max(0, totalSeconds - remainingSeconds);
   const breathPhaseCue = (() => {
@@ -390,6 +441,33 @@ export function FocusScreen({
               </button>
             </div>
 
+            {elapsedSeconds >= 60 && statusText !== 'Terminé' && (
+              <button
+                type="button"
+                onClick={() => {
+                  const elapsedMin = Math.max(1, Math.floor(elapsedSeconds / 60));
+                  const note =
+                    customCue?.replace(/^Objectif\s*:\s*/i, '').trim() || undefined;
+                  completionHandledRef.current = true;
+                  onCompleteSession(elapsedMin, mode, note);
+                  endTimeRef.current = null;
+                  setRunning(false);
+                  setRemainingSeconds(totalSeconds);
+                  setStatusText('Prêt');
+                  completionHandledRef.current = false;
+                  onToast(
+                    `${elapsedMin} min enregistrées en ${FOCUS_MODES[mode].label}`
+                  );
+                }}
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 rounded-full bg-secondary-container text-on-secondary-container text-[13px] font-semibold hover:opacity-90 transition-opacity active:scale-95 cursor-pointer"
+              >
+                <Save className="w-4 h-4" />
+                <span>
+                  Enregistrer cette session ({Math.floor(elapsedSeconds / 60)} min)
+                </span>
+              </button>
+            )}
+
             {/* Options Son & Vibration */}
             <div className="w-full pt-4 border-t border-outline-soft/40 flex flex-wrap items-center justify-between gap-2">
               <button
@@ -435,7 +513,7 @@ export function FocusScreen({
               </h2>
               <p className="text-[12px] font-semibold text-ink-muted tabular-nums">
                 {wisdomTab === 'quotidien'
-                  ? currentWisdom.dayLabel
+                  ? `${dayOffset === 0 ? 'Lecture du jour' : 'Navigation'} · Loi ${currentLaw.number}/48 · Principe ${currentFriend.number}/30`
                   : 'Guide pratique · Un rien peut tout changer'}
               </p>
             </div>
@@ -487,42 +565,58 @@ export function FocusScreen({
             />
           ) : (
             <div className="flex flex-col gap-4">
-              <div className="flex items-center justify-end gap-1.5">
-                <button
-                  type="button"
-                  onClick={() =>
-                    setWisdomIdx(
-                      (prev) => (prev - 1 + WISDOM_DAYS.length) % WISDOM_DAYS.length
-                    )
-                  }
-                  aria-label="Jour précédent"
-                  className="w-10 h-10 rounded-full bg-surface-lowest border border-outline-soft/50 inline-flex items-center justify-center text-ink-muted hover:text-primary transition-colors cursor-pointer"
-                >
-                  <ChevronLeft className="w-5 h-5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setWisdomIdx((prev) => (prev + 1) % WISDOM_DAYS.length)
-                  }
-                  aria-label="Jour suivant"
-                  className="w-10 h-10 rounded-full bg-surface-lowest border border-outline-soft/50 inline-flex items-center justify-center text-ink-muted hover:text-primary transition-colors cursor-pointer"
-                >
-                  <ChevronRight className="w-5 h-5" />
-                </button>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[12px] font-medium text-ink-muted">
+                  Une nouvelle loi chaque jour automatiquement
+                </span>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {dayOffset !== 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setDayOffset(0)}
+                      className="px-3 h-10 rounded-full bg-secondary-container text-on-secondary-container text-[12px] font-semibold hover:opacity-90 transition-opacity whitespace-nowrap cursor-pointer"
+                    >
+                      Aujourd&apos;hui
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setDayOffset((prev) => prev - 1)}
+                    aria-label="Loi précédente"
+                    className="w-10 h-10 rounded-full bg-surface-lowest border border-outline-soft/50 inline-flex items-center justify-center text-ink-muted hover:text-primary transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDayOffset((prev) => prev + 1)}
+                    aria-label="Loi suivante"
+                    className="w-10 h-10 rounded-full bg-surface-lowest border border-outline-soft/50 inline-flex items-center justify-center text-ink-muted hover:text-primary transition-colors cursor-pointer"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
 
               {/* Carte 1 : 48 Lois du Pouvoir */}
-              <article className="rounded-[22px] bg-surface-lowest p-6 shadow-sm border border-outline-soft/40 flex flex-col gap-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container text-[12px] font-semibold">
-                    {currentWisdom.powerBadge}
-                  </span>
+              <article
+                key={currentLaw.id}
+                className="rounded-[22px] bg-surface-lowest p-6 shadow-sm border border-outline-soft/40 flex flex-col gap-4 animate-card-enter"
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container text-[12px] font-semibold">
+                      {currentLaw.badge}
+                    </span>
+                    <span className="text-[12px] font-mono font-semibold text-ink-muted tabular-nums">
+                      {readLawsCount} / {POWER_LAWS.length} lues
+                    </span>
+                  </div>
                   <Sparkles className="w-5 h-5 text-primary shrink-0" />
                 </div>
 
                 <h3 className="font-headline text-[23px] font-semibold text-ink leading-snug text-balance">
-                  {currentWisdom.powerTitle}
+                  {currentLaw.title}
                 </h3>
 
                 <div className="flex flex-col gap-1">
@@ -530,7 +624,7 @@ export function FocusScreen({
                     Ce que cela signifie
                   </span>
                   <p className="text-[14px] text-ink-muted leading-relaxed">
-                    {currentWisdom.powerExplain}
+                    {currentLaw.explain}
                   </p>
                 </div>
 
@@ -539,16 +633,20 @@ export function FocusScreen({
                     Comment l&apos;appliquer aujourd&apos;hui
                   </span>
                   <p className="text-[14px] text-ink-muted leading-relaxed">
-                    {currentWisdom.powerAction}
+                    {currentLaw.action}
                   </p>
                 </div>
+
+                <p className="text-[11px] text-ink-muted/85 leading-snug">
+                  {POWER_LAWS_NOTE}
+                </p>
 
                 <div className="flex justify-end">
                   <button
                     type="button"
                     onClick={() => {
-                      const awarded = onMarkWisdomRead(currentWisdom.id, 'power');
-                      if (awarded) onToast('Loi du jour intégrée · +10 pts');
+                      const awarded = onMarkWisdomRead(currentLaw.id, 'power');
+                      if (awarded) onToast(`Loi n°${currentLaw.number} intégrée · +10 pts`);
                     }}
                     className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
                       powerRead
@@ -557,22 +655,30 @@ export function FocusScreen({
                     }`}
                   >
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>{powerRead ? "Lu aujourd'hui" : 'Marquer comme lu'}</span>
+                    <span>{powerRead ? 'Lue' : 'Marquer comme lu'}</span>
                   </button>
                 </div>
               </article>
 
               {/* Carte 2 : Comment se faire des amis */}
-              <article className="rounded-[22px] bg-surface-lowest p-6 shadow-sm border border-outline-soft/40 flex flex-col gap-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container text-[12px] font-semibold">
-                    {currentWisdom.friendsBadge}
-                  </span>
+              <article
+                key={currentFriend.id}
+                className="rounded-[22px] bg-surface-lowest p-6 shadow-sm border border-outline-soft/40 flex flex-col gap-4 animate-card-enter"
+              >
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="px-3 py-1 rounded-full bg-secondary-container text-on-secondary-container text-[12px] font-semibold">
+                      {currentFriend.badge}
+                    </span>
+                    <span className="text-[12px] font-mono font-semibold text-ink-muted tabular-nums">
+                      {readFriendsCount} / {FRIENDS_PRINCIPLES.length} lus
+                    </span>
+                  </div>
                   <Handshake className="w-5 h-5 text-primary shrink-0" />
                 </div>
 
                 <h3 className="font-headline text-[23px] font-semibold text-ink leading-snug text-balance">
-                  {currentWisdom.friendsTitle}
+                  {currentFriend.title}
                 </h3>
 
                 <div className="flex flex-col gap-1">
@@ -580,7 +686,7 @@ export function FocusScreen({
                     Ce que cela signifie
                   </span>
                   <p className="text-[14px] text-ink-muted leading-relaxed">
-                    {currentWisdom.friendsExplain}
+                    {currentFriend.explain}
                   </p>
                 </div>
 
@@ -589,16 +695,22 @@ export function FocusScreen({
                     Comment l&apos;appliquer aujourd&apos;hui
                   </span>
                   <p className="text-[14px] text-ink-muted leading-relaxed">
-                    {currentWisdom.friendsAction}
+                    {currentFriend.action}
                   </p>
                 </div>
+
+                <p className="text-[11px] text-ink-muted/85 leading-snug">
+                  {FRIENDS_PRINCIPLES_NOTE}
+                </p>
 
                 <div className="flex justify-end">
                   <button
                     type="button"
                     onClick={() => {
-                      const awarded = onMarkWisdomRead(currentWisdom.id, 'friends');
-                      if (awarded) onToast('Principe du jour intégré · +10 pts');
+                      const awarded = onMarkWisdomRead(currentFriend.id, 'friends');
+                      if (awarded) {
+                        onToast(`Principe n°${currentFriend.number} intégré · +10 pts`);
+                      }
                     }}
                     className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[12px] font-semibold transition-colors cursor-pointer ${
                       friendsRead
@@ -607,7 +719,7 @@ export function FocusScreen({
                     }`}
                   >
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>{friendsRead ? "Lu aujourd'hui" : 'Marquer comme lu'}</span>
+                    <span>{friendsRead ? 'Lu' : 'Marquer comme lu'}</span>
                   </button>
                 </div>
               </article>

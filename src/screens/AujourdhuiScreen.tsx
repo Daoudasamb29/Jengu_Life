@@ -23,20 +23,25 @@ import type {
   PrayerName,
 } from '../types';
 import { getCityPrayerTimes, mapDomainToFocusMode } from '../utils/helpers';
-import type { AppNotificationPermission } from '../utils/notifications';
+import { formatFrenchHeaderDate, useDeviceDate } from '../utils/dates';
+import { getLocalDateKey, type AppNotificationPermission } from '../utils/notifications';
 
 interface AujourdhuiScreenProps {
   userName: string;
   selectedCity: string;
   prayerOffsets: Record<PrayerName, number>;
   currentPrayer: PrayerName;
+  prayersDone: Record<PrayerName, boolean>;
+  prayersDoneDate?: string;
   streakDays: number;
   tasks: DailyTask[];
   notificationsEnabled: boolean;
   notificationPermission: AppNotificationPermission;
+  pushActive?: boolean;
   onToggleNotifications: () => void;
   onTestNotification: () => void;
   onToggleTask: (taskId: string) => boolean;
+  onTogglePrayerDone: (prayer: PrayerName) => boolean;
   onAddTask: (payload: {
     title: string;
     prayer: PrayerName;
@@ -60,13 +65,17 @@ export function AujourdhuiScreen({
   selectedCity,
   prayerOffsets,
   currentPrayer,
+  prayersDone,
+  prayersDoneDate,
   streakDays,
   tasks,
   notificationsEnabled,
   notificationPermission,
+  pushActive = false,
   onToggleNotifications,
   onTestNotification,
   onToggleTask,
+  onTogglePrayerDone,
   onAddTask,
   onDeleteTask,
   onSnoozeTask,
@@ -85,15 +94,31 @@ export function AujourdhuiScreen({
   const [newDuration, setNewDuration] = useState(25);
   const [newAlarm, setNewAlarm] = useState('');
 
-  // Swipe-to-complete drag state
+  // Swipe-to-complete drag state (refs prevent stale closures on fast mobile swipes)
   const trackRef = useRef<HTMLDivElement>(null);
   const [dragX, setDragX] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
+  const dragXRef = useRef(0);
   const dragStartRef = useRef(0);
   const pointerDownXRef = useRef(0);
+  const activePointerIdRef = useRef<number | null>(null);
   const didDragRef = useRef(false);
+  const justHandledByPointerRef = useRef(false);
 
+  // Brief celebratory highlight state
+  const [justCompletedId, setJustCompletedId] = useState<string | null>(null);
+  const [justPrayed, setJustPrayed] = useState<PrayerName | null>(null);
+  const [ringPulseKey, setRingPulseKey] = useState(0);
+  const completedTimerRef = useRef<number | null>(null);
+  const prayedTimerRef = useRef<number | null>(null);
+
+  const deviceDate = useDeviceDate();
+  const todayDateKey = getLocalDateKey(deviceDate);
+  const isPrayerMapCurrent = prayersDoneDate === todayDateKey;
   const prayerTimes = getCityPrayerTimes(selectedCity, prayerOffsets);
+  const prayersDoneCount = isPrayerMapCurrent
+    ? PRAYER_ORDER.filter((p) => Boolean(prayersDone?.[p])).length
+    : 0;
 
   const totalCount = tasks.length;
   const doneCount = tasks.filter((t) => t.done).length;
@@ -112,9 +137,33 @@ export function AujourdhuiScreen({
   const currentPrayerIdx = PRAYER_ORDER.indexOf(currentPrayer);
   const nextPrayerName = PRAYER_ORDER[(currentPrayerIdx + 1) % PRAYER_ORDER.length];
 
+  const triggerLocalFeedback = (taskId: string) => {
+    setJustCompletedId(taskId);
+    setRingPulseKey((k) => k + 1);
+    if (completedTimerRef.current) {
+      window.clearTimeout(completedTimerRef.current);
+    }
+    completedTimerRef.current = window.setTimeout(() => {
+      setJustCompletedId((prev) => (prev === taskId ? null : prev));
+    }, 800);
+  };
+
+  const resetSlider = () => {
+    dragXRef.current = 0;
+    activePointerIdRef.current = null;
+    setIsDragging(false);
+    setDragX(0);
+  };
+
+  const getMaxTravel = () => {
+    if (!trackRef.current) return 0;
+    return Math.max(0, trackRef.current.clientWidth - 48);
+  };
+
   const handleTaskToggle = (task: DailyTask) => {
     const becameDone = onToggleTask(task.id);
     if (becameDone) {
+      triggerLocalFeedback(task.id);
       onToast('Objectif validé · +10 pts');
     } else {
       onToast('Objectif remis en cours');
@@ -123,48 +172,73 @@ export function AujourdhuiScreen({
 
   const handleCompletePriority = () => {
     if (!priorityTask) return;
-    onToggleTask(priorityTask.id);
-    onToast('Bravo · Cap des 70 % renforcé');
-    setDragX(0);
-  };
-
-  const handleSwipeButtonClick = () => {
-    if (didDragRef.current) {
-      didDragRef.current = false;
-      return;
+    const taskId = priorityTask.id;
+    resetSlider();
+    const becameDone = onToggleTask(taskId);
+    if (becameDone) {
+      triggerLocalFeedback(taskId);
+      onToast('Bravo · Objectif validé (+10 pts)');
     }
-    handleCompletePriority();
   };
 
-  const handlePointerDown = (e: PointerEvent<HTMLButtonElement>) => {
+  const handleTrackPointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (!priorityTask) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    activePointerIdRef.current = e.pointerId;
     pointerDownXRef.current = e.clientX;
-    dragStartRef.current = e.clientX - dragX;
+    dragStartRef.current = e.clientX - dragXRef.current;
     didDragRef.current = false;
+    justHandledByPointerRef.current = false;
     setIsDragging(true);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Some mobile WebViews throw if capture is unsupported
+    }
   };
 
-  const handlePointerMove = (e: PointerEvent<HTMLButtonElement>) => {
-    if (!isDragging || !trackRef.current) return;
-    if (Math.abs(e.clientX - pointerDownXRef.current) > 6) {
+  const handleTrackPointerMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (activePointerIdRef.current !== e.pointerId) return;
+    const delta = e.clientX - pointerDownXRef.current;
+    if (Math.abs(delta) > 8) {
       didDragRef.current = true;
     }
-    const maxTravel = Math.max(0, trackRef.current.clientWidth - 48);
+    const maxTravel = getMaxTravel();
     const next = Math.max(0, Math.min(maxTravel, e.clientX - dragStartRef.current));
+    dragXRef.current = next;
     setDragX(next);
   };
 
-  const handlePointerUp = () => {
-    if (!isDragging || !trackRef.current) return;
-    const maxTravel = Math.max(0, trackRef.current.clientWidth - 48);
-    setIsDragging(false);
-    if (maxTravel > 0 && dragX >= maxTravel * 0.65) {
-      didDragRef.current = true;
+  const finishTrackPointer = (e: PointerEvent<HTMLDivElement>, cancelled: boolean) => {
+    if (activePointerIdRef.current !== e.pointerId) return;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore release errors
+    }
+    const maxTravel = getMaxTravel();
+    const liveTravel = cancelled
+      ? dragXRef.current
+      : Math.max(dragXRef.current, Math.min(maxTravel, e.clientX - dragStartRef.current));
+    const swipedFarEnough = maxTravel > 0 && liveTravel >= maxTravel * 0.55;
+    const wasTap = !cancelled && !didDragRef.current;
+
+    if (swipedFarEnough || wasTap) {
+      justHandledByPointerRef.current = true;
       handleCompletePriority();
     } else {
-      setDragX(0);
+      resetSlider();
     }
+  };
+
+  const handleTrackClick = () => {
+    if (justHandledByPointerRef.current) {
+      justHandledByPointerRef.current = false;
+      return;
+    }
+    // Keyboard / assistive technology / fallback tap activation
+    handleCompletePriority();
   };
 
   const handleCreateTask = (e: React.FormEvent) => {
@@ -190,7 +264,7 @@ export function AujourdhuiScreen({
       <header className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
           <span className="text-[12px] font-semibold tracking-wide text-secondary">
-            Mercredi 30 déc. · {selectedCity}
+            {formatFrenchHeaderDate(deviceDate)} · {selectedCity}
           </span>
           <h1 className="font-headline text-[34px] lg:text-[40px] leading-[1.12] font-semibold text-ink text-balance">
             Bonjour, {userName}
@@ -238,7 +312,12 @@ export function AujourdhuiScreen({
             aria-label="Progression du jour"
             className="rounded-[22px] bg-surface-lowest p-6 shadow-sm border border-outline-soft/40 flex items-center justify-between gap-5 card-hover"
           >
-            <div className="relative w-28 h-28 shrink-0 flex items-center justify-center">
+            <div
+              key={`ring-${ringPulseKey}`}
+              className={`relative w-28 h-28 shrink-0 flex items-center justify-center ${
+                ringPulseKey > 0 ? 'animate-ring-celebrate' : ''
+              }`}
+            >
               <svg className="w-28 h-28 -rotate-90" viewBox="0 0 112 112" aria-hidden="true">
                 <circle
                   cx="56"
@@ -291,6 +370,12 @@ export function AujourdhuiScreen({
                   <span className="text-ink-muted">Objectifs</span>
                   <span className="font-mono font-semibold text-ink tabular-nums">
                     {doneCount} / {totalCount}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-ink-muted">Prières</span>
+                  <span className="font-mono font-semibold text-primary tabular-nums">
+                    {prayersDoneCount} / 5
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
@@ -366,32 +451,52 @@ export function AujourdhuiScreen({
                   </button>
                 </div>
 
-                {/* Glisser ou cliquer pour valider */}
+                {/* Glisser ou appuyer pour valider (optimisé tactile mobile) */}
                 <div
                   ref={trackRef}
-                  className="relative w-full min-h-[48px] p-1 rounded-full bg-black/20 border border-white/20 flex items-center select-none overflow-hidden"
+                  role="button"
+                  tabIndex={0}
+                  aria-label="Valider la tâche prioritaire"
+                  onPointerDown={handleTrackPointerDown}
+                  onPointerMove={handleTrackPointerMove}
+                  onPointerUp={(e) => finishTrackPointer(e, false)}
+                  onPointerCancel={(e) => finishTrackPointer(e, true)}
+                  onClick={handleTrackClick}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      handleCompletePriority();
+                    }
+                  }}
+                  className="relative w-full min-h-[52px] p-1 rounded-full bg-black/25 border border-white/25 flex items-center select-none touch-none overflow-hidden cursor-pointer active:bg-black/30"
                 >
-                  <span className="w-full text-center text-[13px] font-medium text-white/95 pointer-events-none px-12">
-                    Glisser pour valider cette tâche
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleSwipeButtonClick}
-                    onPointerDown={handlePointerDown}
-                    onPointerMove={handlePointerMove}
-                    onPointerUp={handlePointerUp}
-                    onPointerCancel={handlePointerUp}
-                    aria-label="Valider la tâche prioritaire"
-                    style={{ transform: `translateX(${dragX}px)` }}
-                    className={`absolute left-1 w-10 h-10 rounded-full bg-[#E4DFFF] text-[#260491] inline-flex items-center justify-center shadow-sm cursor-grab active:cursor-grabbing ${
-                      isDragging ? '' : 'transition-transform duration-200'
+                  {/* Remplissage progressif pendant le glissement */}
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      width: dragX > 0 ? `${dragX + 44}px` : '0px',
+                    }}
+                    className={`absolute inset-y-0 left-0 bg-white/20 rounded-full pointer-events-none ${
+                      isDragging ? '' : 'transition-all duration-200'
                     }`}
-                  >
-                    <ChevronsRight className="w-5 h-5" />
-                  </button>
+                  />
+                  <span className="relative w-full text-center text-[13px] font-semibold text-white/95 pointer-events-none px-12">
+                    Glisser ou appuyer pour valider
+                  </span>
                   <span
                     aria-hidden="true"
-                    className="absolute right-3.5 text-white/70 pointer-events-none"
+                    style={{ transform: `translateX(${dragX}px)` }}
+                    className={`absolute left-1 w-11 h-11 rounded-full bg-[#E4DFFF] text-[#260491] inline-flex items-center justify-center shadow-md pointer-events-none ${
+                      isDragging ? 'scale-105' : 'transition-transform duration-200'
+                    }`}
+                  >
+                    <ChevronsRight
+                      className={`w-5 h-5 ${isDragging ? '' : 'animate-swipe-hint'}`}
+                    />
+                  </span>
+                  <span
+                    aria-hidden="true"
+                    className="absolute right-3.5 text-white/80 pointer-events-none"
                   >
                     <CheckCircle2 className="w-5 h-5" />
                   </span>
@@ -435,6 +540,7 @@ export function AujourdhuiScreen({
             {PRAYER_ORDER.map((prayer, idx) => {
               const prayerTasks = tasks.filter((t) => t.prayer === prayer);
               const isCurrent = prayer === currentPrayer;
+              const isPrayed = isPrayerMapCurrent && Boolean(prayersDone?.[prayer]);
               const allDone =
                 prayerTasks.length > 0 && prayerTasks.every((t) => t.done);
               const statusText = allDone
@@ -450,16 +556,18 @@ export function AujourdhuiScreen({
                   key={prayer}
                   style={{ animationDelay: `${idx * 45}ms` }}
                   className={`rounded-[20px] bg-surface-lowest p-4 sm:p-5 border flex flex-col gap-2.5 transition-colors animate-card-enter card-hover ${
-                    isCurrent
+                    justPrayed === prayer ? 'animate-task-success' : ''
+                  } ${
+                    isCurrent || isPrayed
                       ? 'border-primary/45 shadow-sm'
                       : 'border-outline-soft/40'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-baseline gap-2.5">
                       <span
                         className={`text-[16px] font-semibold ${
-                          isCurrent || allDone ? 'text-primary' : 'text-ink'
+                          isCurrent || allDone || isPrayed ? 'text-primary' : 'text-ink'
                         }`}
                       >
                         {prayer}
@@ -467,19 +575,55 @@ export function AujourdhuiScreen({
                       <span className="font-mono text-[14px] font-semibold text-ink-muted tabular-nums">
                         {prayerTimes[prayer]}
                       </span>
+                      <span
+                        className={`hidden sm:inline-flex text-[11px] font-semibold px-2 py-0.5 rounded-full ${
+                          isCurrent
+                            ? 'bg-secondary-container text-on-secondary-container'
+                            : allDone
+                            ? 'bg-surface-variant text-primary'
+                            : 'text-ink-muted'
+                        }`}
+                      >
+                        {statusText}
+                      </span>
                     </div>
 
-                    <span
-                      className={`text-[12px] font-semibold px-2.5 py-0.5 rounded-full ${
-                        isCurrent
-                          ? 'bg-secondary-container text-on-secondary-container'
-                          : allDone
-                          ? 'bg-surface-variant text-primary'
-                          : 'text-ink-muted'
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const becameDone = onTogglePrayerDone(prayer);
+                        if (becameDone) {
+                          setJustPrayed(prayer);
+                          if (prayedTimerRef.current) {
+                            window.clearTimeout(prayedTimerRef.current);
+                          }
+                          prayedTimerRef.current = window.setTimeout(() => {
+                            setJustPrayed((prev) => (prev === prayer ? null : prev));
+                          }, 800);
+                          onToast(`${prayer} validée · +10 pts`);
+                        } else {
+                          onToast(`${prayer} remise en attente`);
+                        }
+                      }}
+                      aria-pressed={isPrayed}
+                      aria-label={
+                        isPrayed
+                          ? `Annuler la validation de ${prayer}`
+                          : `Marquer ${prayer} comme priée`
+                      }
+                      className={`min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[12px] font-semibold transition-all active:scale-95 whitespace-nowrap cursor-pointer ${
+                        isPrayed
+                          ? 'bg-primary text-on-primary shadow-sm'
+                          : 'bg-surface-low hover:bg-surface-container border border-outline-soft/60 text-ink-muted hover:text-primary'
                       }`}
                     >
-                      {statusText}
-                    </span>
+                      {isPrayed ? (
+                        <CheckCircle2 className="w-4 h-4 animate-pop shrink-0" />
+                      ) : (
+                        <Circle className="w-4 h-4 shrink-0" />
+                      )}
+                      <span>{isPrayed ? 'Prié' : 'À prier'}</span>
+                    </button>
                   </div>
 
                   {prayerTasks.length === 0 ? (
@@ -491,7 +635,9 @@ export function AujourdhuiScreen({
                       {prayerTasks.map((task) => (
                         <div
                           key={task.id}
-                          className="group flex items-center justify-between gap-3 py-2 first:pt-1 last:pb-0"
+                          className={`group flex items-center justify-between gap-3 py-2 px-1.5 -mx-1.5 rounded-[12px] first:pt-1 last:pb-0 transition-colors ${
+                            justCompletedId === task.id ? 'animate-task-success' : ''
+                          }`}
                         >
                           <button
                             type="button"
@@ -716,7 +862,9 @@ export function AujourdhuiScreen({
                       : notificationPermission === 'denied'
                       ? 'Bloquées dans les réglages du navigateur'
                       : notificationsEnabled && notificationPermission === 'granted'
-                      ? 'Actives pour les alarmes programmées'
+                      ? pushActive
+                        ? 'Push actif · fonctionne même l’app fermée'
+                        : 'Actives pour les alarmes programmées'
                       : 'Désactivées'}
                   </span>
                 </div>
@@ -745,7 +893,9 @@ export function AujourdhuiScreen({
 
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="text-[11px] text-ink-muted leading-snug">
-                Fonctionne quand l’application est ouverte ou active en arrière-plan.
+                {pushActive
+                  ? 'Rappels envoyés par le serveur même si l’application est fermée. Sur iPhone, installez l’app sur l’écran d’accueil.'
+                  : 'Pour recevoir les rappels app fermée, ouvrez la version publiée (ou installée sur l’écran d’accueil sur iPhone).'}
               </span>
               {notificationPermission === 'granted' && (
                 <button

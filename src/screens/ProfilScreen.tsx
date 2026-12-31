@@ -17,6 +17,7 @@ import {
   Moon,
   Pencil,
   Plus,
+  RotateCcw,
   Sparkles,
   Sunrise,
   Timer,
@@ -83,6 +84,7 @@ interface ProfilScreenProps {
   darkMode: boolean;
   notificationsEnabled: boolean;
   notificationPermission: AppNotificationPermission;
+  pushActive?: boolean;
   rewards: RewardItem[];
   books: BookItem[];
   badges: BadgeItem[];
@@ -105,6 +107,7 @@ interface ProfilScreenProps {
   onToggleDarkMode: () => void;
   onExportBackup: () => void;
   onImportBackup: (rawJson: string) => boolean;
+  onOpenFullReset: () => void;
   onToast: (msg: string) => void;
 }
 
@@ -143,6 +146,7 @@ export function ProfilScreen({
   darkMode,
   notificationsEnabled,
   notificationPermission,
+  pushActive = false,
   rewards,
   books,
   badges,
@@ -165,6 +169,7 @@ export function ProfilScreen({
   onToggleDarkMode,
   onExportBackup,
   onImportBackup,
+  onOpenFullReset,
   onToast,
 }: ProfilScreenProps) {
   const [avatarError, setAvatarError] = useState(false);
@@ -654,7 +659,9 @@ export function ProfilScreen({
                         : notificationPermission === 'denied'
                         ? 'Bloquées dans les réglages du navigateur'
                         : notificationsEnabled && notificationPermission === 'granted'
-                        ? 'Actives quand l’application est ouverte'
+                        ? pushActive
+                          ? 'Actives même l’app fermée (Push)'
+                          : 'Actives quand l’app est ouverte'
                         : 'Recevoir un rappel à l’heure de vos tâches'}
                     </span>
                   </div>
@@ -727,6 +734,15 @@ export function ProfilScreen({
                   className="hidden"
                 />
               </div>
+
+              <button
+                type="button"
+                onClick={onOpenFullReset}
+                className="min-h-[44px] w-full mt-1 px-4 rounded-full bg-red-500/10 hover:bg-red-500/15 border border-red-500/25 text-red-600 dark:text-red-400 text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>Tout recommencer à zéro</span>
+              </button>
             </div>
           </section>
         </div>

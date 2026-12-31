@@ -9,6 +9,7 @@ import {
   PenLine,
   Play,
   Plus,
+  RotateCcw,
   SlidersHorizontal,
   Sparkles,
 } from 'lucide-react';
@@ -26,6 +27,12 @@ import {
   mapDomainToFocusMode,
   normalizeTextKey,
 } from '../utils/helpers';
+import {
+  getCurrentWeekDayNumbers,
+  getIsoWeekNumber,
+  getWeekDayIndex,
+  useDeviceDate,
+} from '../utils/dates';
 
 interface ProgrammeScreenProps {
   programDays: ProgramDay[];
@@ -33,6 +40,8 @@ interface ProgrammeScreenProps {
   tasks: DailyTask[];
   onSelectDay: (dayIndex: number) => void;
   onToggleChallenge: (dayIndex: number, challengeId: string) => boolean;
+  onResetChallenges: (dayIndex?: number) => number;
+  onOpenFullReset: () => void;
   onUpdateChallengeTitle: (dayIndex: number, challengeId: string, title: string) => void;
   onAddChallengeToToday: (domain: DomainName, title: string, prayer: PrayerName) => void;
   onApplyDayToToday: (dayIndex: number) => number;
@@ -65,6 +74,8 @@ export function ProgrammeScreen({
   tasks,
   onSelectDay,
   onToggleChallenge,
+  onResetChallenges,
+  onOpenFullReset,
   onUpdateChallengeTitle,
   onAddChallengeToToday,
   onApplyDayToToday,
@@ -73,8 +84,19 @@ export function ProgrammeScreen({
   onToast,
 }: ProgrammeScreenProps) {
   const [editOpen, setEditOpen] = useState(false);
-  const currentDay = programDays[selectedDayIndex] || programDays[2];
+  const [resetOpen, setResetOpen] = useState(false);
+  const [justCompletedId, setJustCompletedId] = useState<string | null>(null);
+  const deviceDate = useDeviceDate();
+  const isoWeek = getIsoWeekNumber(deviceDate);
+  const weekDayNumbers = getCurrentWeekDayNumbers(deviceDate);
+  const todayWeekIndex = getWeekDayIndex(deviceDate);
+  const currentDay = programDays[selectedDayIndex] || programDays[todayWeekIndex] || programDays[0];
+  const currentDayNumber = weekDayNumbers[currentDay.dayIndex] ?? currentDay.dayNumber;
   const doneCount = currentDay.challenges.filter((c) => c.done).length;
+  const totalDoneCount = programDays.reduce(
+    (sum, day) => sum + day.challenges.filter((c) => c.done).length,
+    0
+  );
   const todayTaskKeys = new Set(tasks.map((t) => normalizeTextKey(t.title)));
   const missingInTodayCount = currentDay.challenges.filter(
     (c) => !todayTaskKeys.has(normalizeTextKey(c.title))
@@ -93,7 +115,7 @@ export function ProgrammeScreen({
       <header className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
           <span className="text-[12px] font-semibold tracking-wide text-secondary">
-            Semaine 52 · 6 domaines
+            Semaine {isoWeek} · 6 domaines
           </span>
           <h1 className="font-headline text-[34px] lg:text-[40px] leading-[1.12] font-semibold text-ink">
             Programme
@@ -132,6 +154,8 @@ export function ProgrammeScreen({
         <div className="grid grid-cols-7 gap-1.5 text-center">
           {programDays.map((day) => {
             const isSelected = day.dayIndex === selectedDayIndex;
+            const isToday = day.dayIndex === todayWeekIndex;
+            const dayNumber = weekDayNumbers[day.dayIndex] ?? day.dayNumber;
             const dayDone = day.challenges.filter((c) => c.done).length;
             return (
               <button
@@ -139,19 +163,26 @@ export function ProgrammeScreen({
                 type="button"
                 onClick={() => onSelectDay(day.dayIndex)}
                 aria-pressed={isSelected}
-                className={`flex flex-col items-center gap-1 py-2.5 px-1 rounded-[14px] transition-colors cursor-pointer ${
+                aria-current={isToday ? 'date' : undefined}
+                className={`relative flex flex-col items-center gap-1 py-2.5 px-1 rounded-[14px] transition-colors cursor-pointer ${
                   isSelected
                     ? 'bg-primary text-on-primary shadow-sm'
+                    : isToday
+                    ? 'bg-secondary-container/70 text-on-secondary-container hover:bg-secondary-container'
                     : 'text-ink-muted hover:bg-surface-low'
                 }`}
               >
                 <span className="text-[12px] font-semibold">{day.shortLabel}</span>
                 <span className="font-mono text-[14px] font-semibold tabular-nums">
-                  {day.dayNumber}
+                  {dayNumber}
                 </span>
                 <span
                   className={`text-[10px] font-mono tabular-nums leading-none ${
-                    isSelected ? 'text-on-primary/80' : 'text-ink-muted/75'
+                    isSelected
+                      ? 'text-on-primary/80'
+                      : isToday
+                      ? 'text-on-secondary-container/80'
+                      : 'text-ink-muted/75'
                   }`}
                 >
                   {dayDone}/{day.challenges.length}
@@ -208,13 +239,18 @@ export function ProgrammeScreen({
 
       {/* Liste des 6 défis par domaine */}
       <section aria-label="Défis par domaine" className="flex flex-col gap-3.5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
           <h2 className="font-headline text-[24px] font-semibold text-ink">
             Défis des 6 domaines
           </h2>
-          <span className="text-[12px] font-medium text-ink-muted">
-            Tap pour valider
-          </span>
+          <button
+            type="button"
+            onClick={() => setResetOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-lowest border border-outline-soft/60 text-ink-muted hover:text-primary hover:bg-surface-low text-[12px] font-semibold transition-colors active:scale-95 whitespace-nowrap cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Recommencer</span>
+          </button>
         </div>
 
         <div
@@ -228,12 +264,20 @@ export function ProgrammeScreen({
               <article
                 key={challenge.id}
                 style={{ animationDelay: `${idx * 40}ms` }}
-                className="rounded-[20px] bg-surface-lowest p-4 border border-outline-soft/40 flex items-center justify-between gap-3 animate-card-enter card-hover"
+                className={`rounded-[20px] bg-surface-lowest p-4 border border-outline-soft/40 flex items-center justify-between gap-3 animate-card-enter card-hover ${
+                  justCompletedId === challenge.id ? 'animate-task-success' : ''
+                }`}
               >
                 <button
                   type="button"
                   onClick={() => {
                     const becameDone = onToggleChallenge(currentDay.dayIndex, challenge.id);
+                    if (becameDone) {
+                      setJustCompletedId(challenge.id);
+                      window.setTimeout(() => {
+                        setJustCompletedId((prev) => (prev === challenge.id ? null : prev));
+                      }, 750);
+                    }
                     onToast(becameDone ? 'Défi validé · +10 pts' : 'Défi remis en attente');
                   }}
                   className="flex items-center gap-3.5 flex-1 text-left min-w-0 cursor-pointer"
@@ -302,6 +346,12 @@ export function ProgrammeScreen({
                     type="button"
                     onClick={() => {
                       const becameDone = onToggleChallenge(currentDay.dayIndex, challenge.id);
+                      if (becameDone) {
+                        setJustCompletedId(challenge.id);
+                        window.setTimeout(() => {
+                          setJustCompletedId((prev) => (prev === challenge.id ? null : prev));
+                        }, 750);
+                      }
                       onToast(becameDone ? 'Défi validé · +10 pts' : 'Défi remis en attente');
                     }}
                     aria-label={`Basculer ${challenge.domain}`}
@@ -324,7 +374,7 @@ export function ProgrammeScreen({
       <ModalSheet
         open={editOpen}
         onClose={() => setEditOpen(false)}
-        title={`Personnaliser · ${currentDay.shortLabel} ${currentDay.dayNumber}`}
+        title={`Personnaliser · ${currentDay.shortLabel} ${currentDayNumber}`}
       >
         <div className="flex flex-col gap-3.5">
           {currentDay.challenges.map((challenge) => (
@@ -355,6 +405,92 @@ export function ProgrammeScreen({
             className="min-h-[48px] rounded-full bg-primary text-on-primary text-[15px] font-semibold mt-1 cursor-pointer"
           >
             Enregistrer les défis
+          </button>
+        </div>
+      </ModalSheet>
+
+      {/* Modale Recommencer les challenges sans supprimer le programme */}
+      <ModalSheet
+        open={resetOpen}
+        onClose={() => setResetOpen(false)}
+        title="Recommencer les défis"
+      >
+        <div className="flex flex-col gap-4">
+          <p className="text-[14px] text-ink-muted leading-relaxed">
+            Tous vos programmes, thèmes et titres de défis restent{' '}
+            <strong className="text-ink font-semibold">intacts</strong>. Seules les cases
+            validées seront décochées (ainsi que leurs tâches liées dans Aujourd&apos;hui)
+            et votre historique de points est conservé.
+          </p>
+
+          {totalDoneCount === 0 ? (
+            <div className="rounded-[14px] bg-surface-low p-4 text-[13px] font-medium text-ink-muted text-center">
+              Aucun défi n&apos;est actuellement coché : tout est déjà prêt à recommencer.
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2.5">
+              <button
+                type="button"
+                disabled={doneCount === 0}
+                onClick={() => {
+                  const count = onResetChallenges(currentDay.dayIndex);
+                  setResetOpen(false);
+                  if (count > 0) {
+                    onToast(
+                      `${count} défi(s) de ${currentDay.shortLabel} remis à zéro · programme conservé`
+                    );
+                  }
+                }}
+                className="min-h-[48px] w-full px-4 rounded-full bg-surface-low hover:bg-surface-container border border-outline-soft/60 text-primary text-[14px] font-semibold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4 shrink-0" />
+                <span>
+                  Recommencer {currentDay.shortLabel} {currentDayNumber} ({doneCount})
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const count = onResetChallenges(undefined);
+                  setResetOpen(false);
+                  if (count > 0) {
+                    onToast(
+                      `${count} défi(s) de la semaine remis à zéro · programme conservé`
+                    );
+                  }
+                }}
+                className="min-h-[48px] w-full px-4 rounded-full bg-primary text-on-primary text-[14px] font-semibold inline-flex items-center justify-center gap-2 shadow-sm transition-transform active:scale-95 cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4 shrink-0" />
+                <span>Recommencer toute la semaine ({totalDoneCount})</span>
+              </button>
+            </div>
+          )}
+
+          <div className="pt-3 border-t border-outline-soft/40 flex flex-col gap-2">
+            <span className="text-[12px] font-semibold text-ink-muted">
+              Nouveau départ complet
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setResetOpen(false);
+                onOpenFullReset();
+              }}
+              className="min-h-[46px] w-full px-4 rounded-full bg-red-500/10 hover:bg-red-500/15 border border-red-500/25 text-red-600 dark:text-red-400 text-[13px] font-semibold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4 shrink-0" />
+              <span>Tout recommencer à zéro</span>
+            </button>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setResetOpen(false)}
+            className="min-h-[44px] w-full rounded-full bg-transparent hover:bg-surface-low text-ink-muted text-[14px] font-semibold transition-colors cursor-pointer"
+          >
+            Annuler
           </button>
         </div>
       </ModalSheet>

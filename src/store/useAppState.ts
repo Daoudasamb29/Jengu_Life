@@ -5,6 +5,8 @@ import type {
   BookItem,
   DailyTask,
   DomainName,
+  FocusModeId,
+  FocusSessionLog,
   PrayerName,
   RewardItem,
 } from '../types';
@@ -13,12 +15,32 @@ import {
   extractDurationMinutes,
   normalizeTextKey,
 } from '../utils/helpers';
+import { clearFiredAlarms } from '../hooks/useTaskAlarms';
+import { getWeekDayIndex } from '../utils/dates';
+import { getLocalDateKey } from '../utils/notifications';
 import type {
   ImportedChallenge,
   ImportedDailyTask,
 } from '../utils/planningSpreadsheet';
 
 const STORAGE_KEY = 'serenite_elan_state_v1';
+
+const EMPTY_PRAYERS_DONE: Record<PrayerName, boolean> = {
+  Fajr: false,
+  Dhuhr: false,
+  Asr: false,
+  Maghrib: false,
+  Isha: false,
+};
+
+const EMPTY_FOCUS_BY_MODE: Record<FocusModeId, number> = {
+  travail: 0,
+  sport: 0,
+  respiration: 0,
+  lecture: 0,
+};
+
+const MAX_FOCUS_SESSIONS = 80;
 
 export function isValidBackupState(value: unknown): value is Partial<AppState> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
@@ -75,6 +97,9 @@ export function mergeWithDefaults(parsed: Partial<AppState>): AppState {
     }
   });
 
+  const todayKey = getLocalDateKey();
+  const prayersAreToday = parsed.prayersDoneDate === todayKey;
+
   return {
     ...INITIAL_STATE,
     ...parsed,
@@ -83,6 +108,18 @@ export function mergeWithDefaults(parsed: Partial<AppState>): AppState {
       ...INITIAL_STATE.prayerOffsets,
       ...(parsed.prayerOffsets || {}),
     },
+    prayersDoneDate: todayKey,
+    prayersDone: prayersAreToday
+      ? {
+          ...EMPTY_PRAYERS_DONE,
+          ...(parsed.prayersDone || {}),
+        }
+      : { ...EMPTY_PRAYERS_DONE },
+    focusMinutesByMode: {
+      ...EMPTY_FOCUS_BY_MODE,
+      ...(parsed.focusMinutesByMode || {}),
+    },
+    focusSessions: Array.isArray(parsed.focusSessions) ? parsed.focusSessions : [],
     domainBaseStats: {
       ...INITIAL_STATE.domainBaseStats,
       ...(parsed.domainBaseStats || {}),
@@ -98,14 +135,17 @@ export function mergeWithDefaults(parsed: Partial<AppState>): AppState {
 }
 
 function loadState(): AppState {
+  const todayIdx = getWeekDayIndex();
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return INITIAL_STATE;
+    if (!raw) return { ...INITIAL_STATE, selectedProgramDay: todayIdx };
     const parsed = JSON.parse(raw) as unknown;
-    if (!isValidBackupState(parsed)) return INITIAL_STATE;
-    return mergeWithDefaults(parsed);
+    if (!isValidBackupState(parsed)) {
+      return { ...INITIAL_STATE, selectedProgramDay: todayIdx };
+    }
+    return { ...mergeWithDefaults(parsed), selectedProgramDay: todayIdx };
   } catch {
-    return INITIAL_STATE;
+    return { ...INITIAL_STATE, selectedProgramDay: todayIdx };
   }
 }
 
@@ -267,6 +307,87 @@ export function useAppState() {
     return expectedBecameDone;
   }, []);
 
+  const resetChallenges = useCallback((dayIndex?: number): number => {
+    const targetDays =
+      dayIndex === undefined
+        ? stateRef.current.programDays
+        : stateRef.current.programDays.filter((d) => d.dayIndex === dayIndex);
+    const expectedResetCount = targetDays.reduce(
+      (sum, d) => sum + d.challenges.filter((c) => c.done).length,
+      0
+    );
+    if (expectedResetCount === 0) return 0;
+
+    setState((prev) => {
+      const resetKeys = new Set<string>();
+      const nextDays = prev.programDays.map((d) => {
+        if (dayIndex !== undefined && d.dayIndex !== dayIndex) return d;
+        return {
+          ...d,
+          challenges: d.challenges.map((c) => {
+            if (!c.done) return c;
+            resetKeys.add(normalizeTextKey(c.title));
+            return { ...c, done: false };
+          }),
+        };
+      });
+
+      const nextTasks =
+        resetKeys.size > 0
+          ? prev.tasks.map((t) =>
+              resetKeys.has(normalizeTextKey(t.title)) ? { ...t, done: false } : t
+            )
+          : prev.tasks;
+
+      return {
+        ...prev,
+        programDays: nextDays,
+        tasks: nextTasks,
+      };
+    });
+
+    return expectedResetCount;
+  }, []);
+
+  const resetAppProgress = useCallback(() => {
+    clearFiredAlarms();
+    setState((prev) => ({
+      ...prev,
+      levelTitle: 'Niveau 1 · Débutant',
+      xpPoints: 0,
+      streakDays: 0,
+      bestStreak: 0,
+      totalFocusMinutes: 0,
+      focusMinutesByMode: { ...EMPTY_FOCUS_BY_MODE },
+      focusSessions: [],
+      prayersDoneDate: getLocalDateKey(),
+      prayersDone: { ...EMPTY_PRAYERS_DONE },
+      tasks: prev.tasks.map((t) => ({ ...t, done: false })),
+      programDays: prev.programDays.map((d) => ({
+        ...d,
+        challenges: d.challenges.map((c) => ({ ...c, done: false })),
+      })),
+      readWisdomPowerIds: [],
+      readWisdomFriendsIds: [],
+      readHabitChapterIds: [],
+      lastHabitChapterIndex: 0,
+      sundayNote: '',
+      rewards: prev.rewards.map((r) => ({ ...r, claimed: false })),
+      books: prev.books.map((b) => ({ ...b, currentPage: 0, finished: false })),
+      badges: prev.badges.map((b) => ({ ...b, unlocked: false })),
+      weeklyHistory: [0, 0, 0, 0, 0, 0, 0],
+      monthlyHistory: [0, 0, 0, 0],
+      domainBaseStats: {
+        Spirituel: 0,
+        Corps: 0,
+        Mental: 0,
+        'Parole & Confiance': 0,
+        Lecture: 0,
+        Création: 0,
+      },
+    }));
+  }, []);
+
   const applyProgramDayToToday = useCallback((dayIndex: number): number => {
     const currentDay = stateRef.current.programDays.find((d) => d.dayIndex === dayIndex);
     const currentExistingKeys = new Set(
@@ -352,14 +473,42 @@ export function useAppState() {
     []
   );
 
-  const addFocusSession = useCallback((minutes: number) => {
-    const safeMinutes = Math.max(1, Math.round(minutes));
-    setState((prev) => ({
-      ...prev,
-      totalFocusMinutes: prev.totalFocusMinutes + safeMinutes,
-      xpPoints: prev.xpPoints + 15,
-    }));
-  }, []);
+  const addFocusSession = useCallback(
+    (minutes: number, mode: FocusModeId = 'travail', note?: string) => {
+      const safeMinutes = Math.max(1, Math.min(480, Math.round(minutes)));
+      const now = new Date();
+      const entry: FocusSessionLog = {
+        id: `fs_${now.getTime()}_${Math.random().toString(36).slice(2, 6)}`,
+        mode,
+        minutes: safeMinutes,
+        dateKey: getLocalDateKey(now),
+        recordedAt: now.toISOString(),
+        note: note?.trim() || undefined,
+      };
+      setState((prev) => {
+        const currentByMode = {
+          ...EMPTY_FOCUS_BY_MODE,
+          ...(prev.focusMinutesByMode || {}),
+        };
+        const nextByMode = {
+          ...currentByMode,
+          [mode]: currentByMode[mode] + safeMinutes,
+        };
+        const nextSessions = [entry, ...(prev.focusSessions || [])].slice(
+          0,
+          MAX_FOCUS_SESSIONS
+        );
+        return {
+          ...prev,
+          totalFocusMinutes: prev.totalFocusMinutes + safeMinutes,
+          focusMinutesByMode: nextByMode,
+          focusSessions: nextSessions,
+          xpPoints: prev.xpPoints + 15,
+        };
+      });
+    },
+    []
+  );
 
   const markWisdomRead = useCallback((entryId: string, kind: 'power' | 'friends') => {
     const key = kind === 'power' ? 'readWisdomPowerIds' : 'readWisdomFriendsIds';
@@ -421,6 +570,34 @@ export function useAppState() {
     },
     []
   );
+
+  const togglePrayerDone = useCallback((prayer: PrayerName): boolean => {
+    const todayKey = getLocalDateKey();
+    const currentIsToday = stateRef.current.prayersDoneDate === todayKey;
+    const currentDone = currentIsToday
+      ? Boolean(stateRef.current.prayersDone?.[prayer])
+      : false;
+    const expectedBecameDone = !currentDone;
+
+    setState((prev) => {
+      const isToday = prev.prayersDoneDate === todayKey;
+      const base = isToday
+        ? { ...EMPTY_PRAYERS_DONE, ...(prev.prayersDone || {}) }
+        : { ...EMPTY_PRAYERS_DONE };
+      const becameDone = !base[prayer];
+      return {
+        ...prev,
+        prayersDoneDate: todayKey,
+        prayersDone: {
+          ...base,
+          [prayer]: becameDone,
+        },
+        xpPoints: Math.max(0, prev.xpPoints + (becameDone ? 10 : -10)),
+      };
+    });
+
+    return expectedBecameDone;
+  }, []);
 
   const updateSundayNote = useCallback((note: string) => {
     setState((prev) => ({ ...prev, sundayNote: note }));
@@ -557,7 +734,10 @@ export function useAppState() {
   }, []);
 
   const applyRemoteState = useCallback((remote: Partial<AppState>) => {
-    setState(mergeWithDefaults(remote));
+    setState({
+      ...mergeWithDefaults(remote),
+      selectedProgramDay: getWeekDayIndex(),
+    });
   }, []);
 
   return {
@@ -570,6 +750,8 @@ export function useAppState() {
     toggleTaskAlarm,
     setSelectedProgramDay,
     toggleChallengeDone,
+    resetChallenges,
+    resetAppProgress,
     updateChallengeTitle,
     applyProgramDayToToday,
     addFocusSession,
@@ -581,6 +763,7 @@ export function useAppState() {
     setNotificationsEnabled,
     toggleDarkMode,
     updatePrayerSettings,
+    togglePrayerDone,
     updateSundayNote,
     updateProfile,
     claimReward,

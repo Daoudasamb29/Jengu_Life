@@ -47,12 +47,15 @@ export function getLevelFromXp(xpTotal: number): {
   nextXp: number;
   pct: number;
 } {
-  // Starts at level 7 with 420 / 500 pts (matching Profil.html)
-  const levelOffset = Math.floor(xpTotal / 500);
-  const level = 7 + levelOffset;
-  const currentXp = xpTotal % 500;
+  const safeXp = Math.max(0, Math.floor(xpTotal));
+  const levelOffset = Math.floor(safeXp / 500);
+  const level = 1 + levelOffset;
+  const currentXp = safeXp % 500;
   const nextXp = 500;
   const titles = [
+    'Débutant',
+    'Apprenti constant',
+    'Explorateur serein',
     'Bâtisseur',
     'Gardien du rythme',
     'Artisan serein',

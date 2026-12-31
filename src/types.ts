@@ -12,6 +12,15 @@ export type DomainName =
 
 export type FocusModeId = 'travail' | 'sport' | 'respiration' | 'lecture';
 
+export interface FocusSessionLog {
+  id: string;
+  mode: FocusModeId;
+  minutes: number;
+  dateKey: string; // YYYY-MM-DD (local)
+  recordedAt: string; // ISO string
+  note?: string;
+}
+
 export interface DailyTask {
   id: string;
   title: string;
@@ -100,9 +109,13 @@ export interface AppState {
   streakDays: number;
   bestStreak: number;
   totalFocusMinutes: number;
+  focusMinutesByMode: Record<FocusModeId, number>;
+  focusSessions: FocusSessionLog[];
   selectedCity: string;
   prayerOffsets: Record<PrayerName, number>;
   currentPrayer: PrayerName;
+  prayersDoneDate?: string;
+  prayersDone: Record<PrayerName, boolean>;
   tasks: DailyTask[];
   programDays: ProgramDay[];
   selectedProgramDay: number;

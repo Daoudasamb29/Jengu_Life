@@ -1,7 +1,15 @@
 import { Check, Flame } from 'lucide-react';
 import { useState } from 'react';
+import { TimeTrackingCard } from '../components/TimeTrackingCard';
 import { DOMAIN_LIST } from '../data/seedData';
-import type { DailyTask, DomainName, ProgramDay } from '../types';
+import type {
+  DailyTask,
+  DomainName,
+  FocusModeId,
+  FocusSessionLog,
+  ProgramDay,
+} from '../types';
+import { getWeekDayIndex, useDeviceDate } from '../utils/dates';
 
 interface ProgresScreenProps {
   streakDays: number;
@@ -11,7 +19,10 @@ interface ProgresScreenProps {
   weeklyHistory: number[];
   monthlyHistory: number[];
   domainBaseStats: Record<DomainName, number>;
+  focusMinutesByMode: Record<FocusModeId, number>;
+  focusSessions: FocusSessionLog[];
   sundayNote: string;
+  onAddManualSession: (minutes: number, mode: FocusModeId, note?: string) => void;
   onUpdateSundayNote: (note: string) => void;
   onToast: (msg: string) => void;
 }
@@ -27,7 +38,10 @@ export function ProgresScreen({
   weeklyHistory,
   monthlyHistory,
   domainBaseStats,
+  focusMinutesByMode,
+  focusSessions,
   sundayNote,
+  onAddManualSession,
   onUpdateSundayNote,
   onToast,
 }: ProgresScreenProps) {
@@ -36,13 +50,16 @@ export function ProgresScreen({
   const [showSundayDetails, setShowSundayDetails] = useState(false);
   const [draftNote, setDraftNote] = useState(sundayNote);
 
-  // Sync today's completion (Wednesday = index 2) live with tasks
+  const deviceDate = useDeviceDate();
+  const todayWeekIndex = getWeekDayIndex(deviceDate);
+
+  // Sync today's completion live with the real device weekday
   const doneCount = tasks.filter((t) => t.done).length;
   const todayPct = tasks.length > 0 ? Math.round((doneCount / tasks.length) * 100) : 0;
   const todayValidated = todayPct >= 70;
 
   const liveWeekly = weeklyHistory.map((val, idx) =>
-    idx === 2 ? todayPct : val
+    idx === todayWeekIndex ? todayPct : val
   );
 
   const activeData = period === 'semaine' ? liveWeekly : monthlyHistory;
@@ -51,11 +68,11 @@ export function ProgresScreen({
     activeData.reduce((acc, v) => acc + v, 0) / Math.max(1, activeData.length)
   );
 
-  // Blend base domain stats slightly with Wednesday's completed challenges/tasks
-  const wednesdayChallenges = programDays[2]?.challenges ?? [];
+  // Blend base domain stats slightly with today's completed challenges/tasks
+  const todayChallenges = programDays[todayWeekIndex]?.challenges ?? [];
   const domainStats = DOMAIN_LIST.map((domain) => {
     const base = domainBaseStats[domain] ?? 70;
-    const ch = wednesdayChallenges.find((c) => c.domain === domain);
+    const ch = todayChallenges.find((c) => c.domain === domain);
     const taskForDomain = tasks.find((t) => t.domain === domain);
     let score = base;
     if (ch?.done) score += 2;
@@ -112,8 +129,8 @@ export function ProgresScreen({
 
             <div className="grid grid-cols-7 gap-1.5 text-center">
               {WEEK_LABELS.map((letter, idx) => {
-                const isToday = idx === 2;
-                const completed = idx < 2 || (isToday && todayValidated);
+                const isToday = idx === todayWeekIndex;
+                const completed = isToday ? todayValidated : liveWeekly[idx] >= 70;
                 return (
                   <div key={idx} className="flex flex-col items-center gap-1.5">
                     <span
@@ -219,7 +236,7 @@ export function ProgresScreen({
 
               {activeData.map((value, idx) => {
                 const isHighlight =
-                  (period === 'semaine' && idx === 2) ||
+                  (period === 'semaine' && idx === todayWeekIndex) ||
                   (period === 'mois' && idx === 3);
                 const isSelected = selectedBar === idx;
                 const meetsGoal = value >= 70;
@@ -236,7 +253,7 @@ export function ProgresScreen({
                     <div className="relative w-full h-full flex items-end justify-center">
                       <div
                         style={{
-                          height: `${Math.max(8, value)}%`,
+                          height: `${value === 0 ? 4 : Math.max(8, value)}%`,
                           animationDelay: `${idx * 45}ms`,
                         }}
                         className={`w-full ${
@@ -267,6 +284,14 @@ export function ProgresScreen({
         </div>
 
         <div className="lg:col-span-6 flex flex-col gap-6">
+          {/* Temps par activité (Travail, Sport, Respire, Lecture) */}
+          <TimeTrackingCard
+            focusMinutesByMode={focusMinutesByMode}
+            focusSessions={focusSessions}
+            onAddManualSession={onAddManualSession}
+            onToast={onToast}
+          />
+
           {/* Équilibre entre domaines */}
           <section
             aria-label="Équilibre entre domaines"
@@ -323,11 +348,14 @@ export function ProgresScreen({
 
             <div className="flex flex-col gap-1.5">
               <h2 className="font-headline text-[24px] font-semibold text-white">
-                Une semaine solide et apaisée
+                {topDomain.pct === 0 && avgPct === 0
+                  ? 'Nouveau départ prêt'
+                  : 'Une semaine solide et apaisée'}
               </h2>
               <p className="text-[14px] text-on-primary-container leading-relaxed">
-                Point fort : {topDomain.domain} ({topDomain.pct} %). Pour la semaine prochaine,
-                garde {focusDomain.domain} à 5 min par jour.
+                {topDomain.pct === 0 && avgPct === 0
+                  ? 'Accomplis tes premières actions de la semaine pour voir apparaître tes points forts et tes progrès ici.'
+                  : `Point fort : ${topDomain.domain} (${topDomain.pct} %). Pour la semaine prochaine, garde ${focusDomain.domain} à 5 min par jour.`}
               </p>
             </div>
 

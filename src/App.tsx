@@ -5,24 +5,40 @@ import { InstallAppModal } from './components/InstallAppModal';
 import { BottomNav, DesktopSidebar } from './components/Navigation';
 import { Toast } from './components/Overlays';
 import { PrayerSettingsModal } from './components/PrayerSettingsModal';
+import { ResetProgressModal } from './components/ResetProgressModal';
+import { TaskCelebration, type CelebrationEvent } from './components/TaskCelebration';
 import { useCloudAuth } from './hooks/useCloudAuth';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { useTaskAlarms } from './hooks/useTaskAlarms';
 import { loadCloudState, saveCloudState } from './lib/cloudStore';
-import { INITIAL_STATE } from './data/seedData';
+import { FOCUS_MODES, INITIAL_STATE } from './data/seedData';
 import { AujourdhuiScreen } from './screens/AujourdhuiScreen';
 import { FocusScreen } from './screens/FocusScreen';
 import { ProfilScreen } from './screens/ProfilScreen';
 import { ProgrammeScreen } from './screens/ProgrammeScreen';
 import { ProgresScreen } from './screens/ProgresScreen';
 import { useAppState } from './store/useAppState';
-import type { DomainName, FocusLaunchPreset, PrayerName, TabId } from './types';
+import type {
+  DomainName,
+  FocusLaunchPreset,
+  FocusModeId,
+  PrayerName,
+  TabId,
+} from './types';
 import {
+  getLocalDateKey,
   getNotificationPermission,
   requestNotificationPermission,
   showLocalNotification,
   type AppNotificationPermission,
 } from './utils/notifications';
+import {
+  getCurrentPushStatus,
+  sendTestWebPush,
+  subscribeWebPush,
+  syncWebPushAlarms,
+  unsubscribeWebPush,
+} from './utils/webPushClient';
 
 export default function App() {
   const {
@@ -35,6 +51,8 @@ export default function App() {
     toggleTaskAlarm,
     setSelectedProgramDay,
     toggleChallengeDone,
+    resetChallenges,
+    resetAppProgress,
     updateChallengeTitle,
     applyProgramDayToToday,
     addFocusSession,
@@ -46,6 +64,7 @@ export default function App() {
     setNotificationsEnabled,
     toggleDarkMode,
     updatePrayerSettings,
+    togglePrayerDone,
     updateSundayNote,
     updateProfile,
     claimReward,
@@ -60,6 +79,10 @@ export default function App() {
   const [prayerModalOpen, setPrayerModalOpen] = useState(false);
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [installModalOpen, setInstallModalOpen] = useState(false);
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [celebration, setCelebration] = useState<CelebrationEvent | null>(null);
+  const celebrationTimerRef = useRef<number | null>(null);
+  const celebrationSeqRef = useRef(0);
   const [installBannerDismissed, setInstallBannerDismissed] = useState(() => {
     try {
       return window.sessionStorage.getItem('pwa_banner_dismissed') === '1';
@@ -77,6 +100,8 @@ export default function App() {
   const [cloudError, setCloudError] = useState<string | null>(null);
   const [notificationPermission, setNotificationPermission] =
     useState<AppNotificationPermission>(() => getNotificationPermission());
+  const [pushActive, setPushActive] = useState(false);
+  const pushSyncTimerRef = useRef<number | null>(null);
   const hydratedUidRef = useRef<string | null>(null);
   const skipNextPushRef = useRef(false);
   const dirtyDuringHydrationRef = useRef(false);
@@ -98,6 +123,102 @@ export default function App() {
       setToastMessage(null);
     }, 2500);
   }, []);
+
+  const triggerCelebration = useCallback(
+    (label: string, milestone?: 'goal70' | 'all100') => {
+      celebrationSeqRef.current += 1;
+      setCelebration({ id: celebrationSeqRef.current, label, milestone });
+      if (stateRef.current.vibrationEnabled && 'vibrate' in navigator) {
+        navigator.vibrate?.(milestone ? [35, 50, 75] : [25]);
+      }
+      if (celebrationTimerRef.current) {
+        window.clearTimeout(celebrationTimerRef.current);
+      }
+      celebrationTimerRef.current = window.setTimeout(() => {
+        setCelebration(null);
+      }, 1250);
+    },
+    []
+  );
+
+  const handleToggleTaskWithCelebration = useCallback(
+    (taskId: string) => {
+      const prevTasks = stateRef.current.tasks;
+      const total = prevTasks.length;
+      const prevDone = prevTasks.filter((t) => t.done).length;
+      const becameDone = toggleTaskDone(taskId);
+      if (becameDone && total > 0) {
+        const nextDone = prevDone + 1;
+        const prevPct = Math.round((prevDone / total) * 100);
+        const nextPct = Math.round((nextDone / total) * 100);
+        if (nextPct === 100 && prevPct < 100) {
+          triggerCelebration('Journée 100 % ! +10 pts', 'all100');
+        } else if (nextPct >= 70 && prevPct < 70) {
+          triggerCelebration('Cap 70 % validé ! +10 pts', 'goal70');
+        } else {
+          triggerCelebration('Bravo ! +10 pts');
+        }
+      }
+      return becameDone;
+    },
+    [toggleTaskDone, triggerCelebration]
+  );
+
+  const handleToggleChallengeWithCelebration = useCallback(
+    (dayIndex: number, challengeId: string) => {
+      const becameDone = toggleChallengeDone(dayIndex, challengeId);
+      if (becameDone) {
+        triggerCelebration('Défi réussi ! +10 pts');
+      }
+      return becameDone;
+    },
+    [toggleChallengeDone, triggerCelebration]
+  );
+
+  const handleMarkWisdomReadWithCelebration = useCallback(
+    (entryId: string, kind: 'power' | 'friends') => {
+      const awarded = markWisdomRead(entryId, kind);
+      if (awarded) {
+        triggerCelebration(
+          kind === 'power' ? 'Loi intégrée ! +10 pts' : 'Principe intégré ! +10 pts'
+        );
+      }
+      return awarded;
+    },
+    [markWisdomRead, triggerCelebration]
+  );
+
+  const handleTogglePrayerWithCelebration = useCallback(
+    (prayer: PrayerName) => {
+      const todayKey = getLocalDateKey();
+      const prevPrayers =
+        stateRef.current.prayersDoneDate === todayKey
+          ? stateRef.current.prayersDone
+          : null;
+      const prevCount = prevPrayers
+        ? Object.values(prevPrayers).filter(Boolean).length
+        : 0;
+      const becameDone = togglePrayerDone(prayer);
+      if (becameDone) {
+        const nextCount = prevCount + 1;
+        if (nextCount >= 5) {
+          triggerCelebration('5 / 5 prières accomplies ! +10 pts', 'all100');
+        } else {
+          triggerCelebration(`${prayer} accomplie ! +10 pts`);
+        }
+      }
+      return becameDone;
+    },
+    [togglePrayerDone, triggerCelebration]
+  );
+
+  const handleAddFocusSessionWithCelebration = useCallback(
+    (minutes: number, mode: FocusModeId = 'travail', note?: string) => {
+      addFocusSession(minutes, mode, note);
+      triggerCelebration(`+${minutes} min ${FOCUS_MODES[mode].label} !`);
+    },
+    [addFocusSession, triggerCelebration]
+  );
 
   useEffect(() => {
     const syncPermission = () => {
@@ -121,6 +242,53 @@ export default function App() {
     ),
   });
 
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const hasSub = await getCurrentPushStatus();
+      if (cancelled) return;
+      if (hasSub) {
+        setPushActive(true);
+        if (stateRef.current.notificationsEnabled && getNotificationPermission() === 'granted') {
+          const synced = await syncWebPushAlarms(stateRef.current.tasks, true);
+          if (!cancelled) setPushActive(synced);
+        }
+      } else if (
+        stateRef.current.notificationsEnabled &&
+        getNotificationPermission() === 'granted'
+      ) {
+        const result = await subscribeWebPush(stateRef.current.tasks);
+        if (!cancelled) setPushActive(result.ok);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Keep server-side push alarms synced whenever tasks or notifications preference changes
+  useEffect(() => {
+    if (!pushActive && !(state.notificationsEnabled && notificationPermission === 'granted')) {
+      return;
+    }
+    if (pushSyncTimerRef.current) {
+      window.clearTimeout(pushSyncTimerRef.current);
+    }
+    pushSyncTimerRef.current = window.setTimeout(() => {
+      pushSyncTimerRef.current = null;
+      if (!state.notificationsEnabled || notificationPermission !== 'granted') return;
+      if (pushActive) {
+        void syncWebPushAlarms(state.tasks, true);
+      }
+    }, 600);
+    return () => {
+      if (pushSyncTimerRef.current) {
+        window.clearTimeout(pushSyncTimerRef.current);
+        pushSyncTimerRef.current = null;
+      }
+    };
+  }, [state.tasks, state.notificationsEnabled, notificationPermission, pushActive]);
+
   const handleToggleNotifications = useCallback(async () => {
     const currentPermission = getNotificationPermission();
     setNotificationPermission(currentPermission);
@@ -132,12 +300,15 @@ export default function App() {
 
     if (state.notificationsEnabled && currentPermission === 'granted') {
       setNotificationsEnabled(false);
+      setPushActive(false);
+      await unsubscribeWebPush();
       showToast('Notifications d’alarmes désactivées');
       return;
     }
 
     if (currentPermission === 'denied') {
       setNotificationsEnabled(false);
+      setPushActive(false);
       showToast('Notifications bloquées dans les réglages du navigateur');
       return;
     }
@@ -150,14 +321,28 @@ export default function App() {
 
     if (permission === 'granted') {
       setNotificationsEnabled(true);
-      showToast('Notifications d’alarmes activées');
+      const subResult = await subscribeWebPush(stateRef.current.tasks);
+      setPushActive(subResult.ok);
+      showToast(
+        subResult.ok
+          ? 'Rappels push activés (même l’app fermée)'
+          : 'Notifications activées quand l’app est ouverte'
+      );
     } else if (permission === 'denied') {
       setNotificationsEnabled(false);
+      setPushActive(false);
       showToast('Autorisation refusée dans le navigateur');
     }
   }, [state.notificationsEnabled, setNotificationsEnabled, showToast]);
 
   const handleTestNotification = useCallback(async () => {
+    if (pushActive) {
+      const sentPush = await sendTestWebPush();
+      if (sentPush) {
+        showToast('Notification push de test envoyée');
+        return;
+      }
+    }
     const sent = await showLocalNotification('Sérénité & Élan', {
       body: 'Les notifications d’alarmes sont bien actives.',
       tag: 'serenite-test-notification',
@@ -167,12 +352,13 @@ export default function App() {
         ? 'Notification de test envoyée'
         : 'Impossible d’envoyer la notification de test'
     );
-  }, [showToast]);
+  }, [pushActive, showToast]);
 
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+      if (celebrationTimerRef.current) window.clearTimeout(celebrationTimerRef.current);
     };
   }, []);
 
@@ -473,13 +659,17 @@ export default function App() {
             selectedCity={state.selectedCity}
             prayerOffsets={state.prayerOffsets}
             currentPrayer={state.currentPrayer}
+            prayersDone={state.prayersDone}
+            prayersDoneDate={state.prayersDoneDate}
             streakDays={state.streakDays}
             tasks={state.tasks}
             notificationsEnabled={state.notificationsEnabled}
             notificationPermission={notificationPermission}
+            pushActive={pushActive}
             onToggleNotifications={handleToggleNotifications}
             onTestNotification={handleTestNotification}
-            onToggleTask={toggleTaskDone}
+            onToggleTask={handleToggleTaskWithCelebration}
+            onTogglePrayerDone={handleTogglePrayerWithCelebration}
             onAddTask={addTask}
             onDeleteTask={deleteTask}
             onSnoozeTask={snoozeTask}
@@ -496,7 +686,9 @@ export default function App() {
             selectedDayIndex={state.selectedProgramDay}
             tasks={state.tasks}
             onSelectDay={setSelectedProgramDay}
-            onToggleChallenge={toggleChallengeDone}
+            onToggleChallenge={handleToggleChallengeWithCelebration}
+            onResetChallenges={resetChallenges}
+            onOpenFullReset={() => setResetModalOpen(true)}
             onUpdateChallengeTitle={updateChallengeTitle}
             onAddChallengeToToday={handleAddChallengeToToday}
             onApplyDayToToday={applyProgramDayToToday}
@@ -518,10 +710,10 @@ export default function App() {
             tasks={state.tasks}
             launchPreset={focusLaunchPreset}
             onClearLaunchPreset={() => setFocusLaunchPreset(null)}
-            onCompleteSession={addFocusSession}
+            onCompleteSession={handleAddFocusSessionWithCelebration}
             onToggleSound={toggleSound}
             onToggleVibration={toggleVibration}
-            onMarkWisdomRead={markWisdomRead}
+            onMarkWisdomRead={handleMarkWisdomReadWithCelebration}
             onMarkHabitChapterRead={markHabitChapterRead}
             onChangeHabitChapterIndex={setLastHabitChapterIndex}
             onAddHabitExerciseToToday={handleAddHabitExerciseToToday}
@@ -538,7 +730,10 @@ export default function App() {
             weeklyHistory={state.weeklyHistory}
             monthlyHistory={state.monthlyHistory}
             domainBaseStats={state.domainBaseStats}
+            focusMinutesByMode={state.focusMinutesByMode}
+            focusSessions={state.focusSessions}
             sundayNote={state.sundayNote}
+            onAddManualSession={handleAddFocusSessionWithCelebration}
             onUpdateSundayNote={updateSundayNote}
             onToast={showToast}
           />
@@ -555,6 +750,7 @@ export default function App() {
             darkMode={state.darkMode}
             notificationsEnabled={state.notificationsEnabled}
             notificationPermission={notificationPermission}
+            pushActive={pushActive}
             rewards={state.rewards}
             books={state.books}
             badges={state.badges}
@@ -592,6 +788,7 @@ export default function App() {
             }}
             onExportBackup={handleExportBackup}
             onImportBackup={importBackup}
+            onOpenFullReset={() => setResetModalOpen(true)}
             onToast={showToast}
           />
         )}
@@ -639,6 +836,20 @@ export default function App() {
         onNativeInstall={pwaInstall.install}
         onToast={showToast}
       />
+
+      {/* Modale globale Remise à zéro complète */}
+      <ResetProgressModal
+        open={resetModalOpen}
+        onClose={() => setResetModalOpen(false)}
+        onExportBackup={handleExportBackup}
+        onConfirmReset={() => {
+          resetAppProgress();
+          showToast('Nouveau départ · tâches et programmes conservés');
+        }}
+      />
+
+      {/* Animation de célébration à chaque tâche terminée */}
+      <TaskCelebration event={celebration} />
 
       {/* Toast discret */}
       <Toast message={toastMessage} />
