@@ -8,7 +8,23 @@ import {
   signOut,
 } from 'firebase/auth';
 import { getFirestore } from 'firebase/firestore';
-import defaultFirebaseConfig from '../../firebase-applet-config.json';
+import exampleFirebaseConfig from '../../firebase-applet-config.example.json';
+
+type FirebaseClientConfig = {
+  apiKey?: string;
+  authDomain?: string;
+  projectId?: string;
+  storageBucket?: string;
+  messagingSenderId?: string;
+  appId?: string;
+};
+
+const localFirebaseConfigs = import.meta.glob<FirebaseClientConfig>(
+  '../../firebase-applet-config.json',
+  { eager: true, import: 'default' }
+);
+const defaultFirebaseConfig: FirebaseClientConfig =
+  localFirebaseConfigs['../../firebase-applet-config.json'] ?? exampleFirebaseConfig;
 
 const envProjectId = import.meta.env.VITE_FIREBASE_PROJECT_ID?.trim();
 const envApiKey = import.meta.env.VITE_FIREBASE_API_KEY?.trim();

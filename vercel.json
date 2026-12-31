@@ -1,4 +1,10 @@
 {
+  "crons": [
+    {
+      "path": "/api/cron/push",
+      "schedule": "* * * * *"
+    }
+  ],
   "rewrites": [
     {
       "source": "/((?!api/|assets/|sw\\.js|workbox-.*\\.js|manifest\\.webmanifest|.*\\..*).*)",

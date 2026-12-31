@@ -1,6 +1,17 @@
-import * as XLSX from 'xlsx';
 import { INITIAL_STATE } from '../data/seedData';
 import type { DailyTask, DomainName, PrayerName, ProgramDay } from '../types';
+import type { WorkBook } from 'xlsx';
+
+type XlsxModule = typeof import('xlsx');
+
+let xlsxModulePromise: Promise<XlsxModule> | null = null;
+
+function loadXlsx(): Promise<XlsxModule> {
+  if (!xlsxModulePromise) {
+    xlsxModulePromise = import('xlsx');
+  }
+  return xlsxModulePromise;
+}
 
 export interface ImportedDailyTask {
   title: string;
@@ -123,8 +134,9 @@ function findColumn(row: Record<string, unknown>, candidates: string[]): unknown
 
 function buildWorkbookFromData(
   dailyRows: Record<string, string | number>[],
-  weeklyRows: Record<string, string>[]
-): XLSX.WorkBook {
+  weeklyRows: Record<string, string>[],
+  XLSX: XlsxModule
+): WorkBook {
   const wb = XLSX.utils.book_new();
 
   const wsDaily = XLSX.utils.json_to_sheet(dailyRows);
@@ -182,7 +194,8 @@ function buildWorkbookFromData(
   return wb;
 }
 
-export function downloadPrefilledExcelTemplate(): void {
+export async function downloadPrefilledExcelTemplate(): Promise<void> {
+  const XLSX = await loadXlsx();
   const dailyRows: Record<string, string | number>[] = [
     {
       Titre: 'Invocation & intention du matin',
@@ -239,14 +252,15 @@ export function downloadPrefilledExcelTemplate(): void {
     });
   });
 
-  const wb = buildWorkbookFromData(dailyRows, weeklyRows);
+  const wb = buildWorkbookFromData(dailyRows, weeklyRows, XLSX);
   XLSX.writeFile(wb, 'modele-planning-serenite-elan.xlsx');
 }
 
-export function downloadCurrentPlanningExcel(
+export async function downloadCurrentPlanningExcel(
   tasks: DailyTask[],
   programDays: ProgramDay[]
-): void {
+): Promise<void> {
+  const XLSX = await loadXlsx();
   const dailyRows: Record<string, string | number>[] = tasks.map((t) => ({
     Titre: t.title,
     Prière: t.prayer,
@@ -266,7 +280,7 @@ export function downloadCurrentPlanningExcel(
     });
   });
 
-  const wb = buildWorkbookFromData(dailyRows, weeklyRows);
+  const wb = buildWorkbookFromData(dailyRows, weeklyRows, XLSX);
   const dateStr = new Date().toISOString().slice(0, 10);
   XLSX.writeFile(wb, `mon-planning-serenite-elan-${dateStr}.xlsx`);
 }
@@ -318,7 +332,8 @@ export async function parsePlanningFile(
   };
 
   const ext = file.name.split('.').pop()?.toLowerCase() ?? '';
-  let wb: XLSX.WorkBook;
+  const XLSX = await loadXlsx();
+  let wb: WorkBook;
 
   try {
     if (ext === 'csv') {

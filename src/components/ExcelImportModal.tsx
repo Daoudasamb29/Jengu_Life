@@ -106,8 +106,8 @@ export function ExcelImportModal({
 
           <button
             type="button"
-            onClick={() => {
-              downloadPrefilledExcelTemplate();
+            onClick={async () => {
+              await downloadPrefilledExcelTemplate();
               onToast('Modèle Excel pré-rempli téléchargé');
             }}
             className="min-h-[44px] w-full px-4 rounded-full bg-primary text-on-primary text-[13px] font-semibold inline-flex items-center justify-center gap-2 hover:opacity-95 transition-opacity cursor-pointer"
@@ -119,8 +119,8 @@ export function ExcelImportModal({
           <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
-              onClick={() => {
-                downloadCurrentPlanningExcel(tasks, programDays);
+              onClick={async () => {
+                await downloadCurrentPlanningExcel(tasks, programDays);
                 onToast('Planning actuel exporté en Excel');
               }}
               className="min-h-[44px] px-3 rounded-full bg-surface-low text-primary border border-outline-soft/60 text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 hover:bg-surface-container transition-colors cursor-pointer"

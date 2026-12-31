@@ -332,7 +332,7 @@ function parseMinutes(hhmm: string): number | null {
   return Number(match[1]) * 60 + Number(match[2]);
 }
 
-async function runSchedulerTick(): Promise<void> {
+export async function runPushSchedulerTick(): Promise<void> {
   if (isTicking) return;
   isTicking = true;
 
@@ -426,9 +426,9 @@ export function startPushScheduler(): void {
     console.error('Initial VAPID setup deferred:', err instanceof Error ? err.message : err);
   });
   setTimeout(() => {
-    void runSchedulerTick();
+    void runPushSchedulerTick();
   }, 5_000);
   schedulerTimer = setInterval(() => {
-    void runSchedulerTick();
+    void runPushSchedulerTick();
   }, SCHEDULER_INTERVAL_MS);
 }

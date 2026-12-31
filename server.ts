@@ -414,36 +414,36 @@ async function startServer() {
   });
 
   if (!isProd) {
-    process.env['DISABLE_HMR'] = 'true';
+    const disableHmr = process.env['DISABLE_HMR'] === 'true';
     const vite = await createViteServer({
-      server: { middlewareMode: true, hmr: false, ws: false },
+      server: { middlewareMode: true, hmr: !disableHmr, ws: disableHmr ? false : undefined },
       appType: 'spa',
     });
-    // In Vite 8 middlewareMode, @vite/client still runs transport.connect()
-    // even with hmr: false and ws: false, producing a WebSocket error behind proxies.
-    app.get('/@vite/client', async (_req, res, next) => {
-      try {
-        const result = await vite.transformRequest('/@vite/client');
-        if (!result?.code) {
+    if (disableHmr) {
+      app.get('/@vite/client', async (_req, res, next) => {
+        try {
+          const result = await vite.transformRequest('/@vite/client');
+          if (!result?.code) {
+            next();
+            return;
+          }
+          const patched = result.code
+            .replace(
+              /transport\.connect\(createHMRHandler\(handleMessage\)\);?/,
+              '/* HMR WebSocket disabled */'
+            )
+            .replace(
+              /throw new SendBeforeConnectError\("send was called before connect"\);?/g,
+              'return;'
+            );
+          res.setHeader('Content-Type', 'application/javascript');
+          res.setHeader('Cache-Control', 'no-cache');
+          res.send(patched);
+        } catch {
           next();
-          return;
         }
-        const patched = result.code
-          .replace(
-            /transport\.connect\(createHMRHandler\(handleMessage\)\);?/,
-            '/* HMR WebSocket disabled */'
-          )
-          .replace(
-            /throw new SendBeforeConnectError\("send was called before connect"\);?/g,
-            'return;'
-          );
-        res.setHeader('Content-Type', 'application/javascript');
-        res.setHeader('Cache-Control', 'no-cache');
-        res.send(patched);
-      } catch {
-        next();
-      }
-    });
+      });
+    }
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(__dirname, 'dist');
@@ -455,7 +455,11 @@ async function startServer() {
 
   app.listen(port, '0.0.0.0', () => {
     console.log(`Server listening on http://0.0.0.0:${port}`);
-    startPushScheduler();
+    if (!process.env['VERCEL'] && process.env['SQL_HOST']?.trim()) {
+      startPushScheduler();
+    } else {
+      console.log('Web Push scheduler disabled (use Vercel Cron or configure SQL_HOST).');
+    }
   });
 }
 
